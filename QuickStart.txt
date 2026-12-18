@@ -1,0 +1,75 @@
+DIALOGUE TOOLS   /   VERSION 2.9
+Both options start off. Select Hide OOC to omit OOC channels, OOC: or
+[OOC] prefixes, and ((comments)). It also hides lines starting with ((
+or ending with )) when the other marker is missing. Inline comments are
+removed while keeping the rest of the dialogue. Review informal uses of
+double parentheses before saving.
+
+Highlight two or more consecutive messages and click Join selected.
+Click Clear joins without a selection to undo all manual joins. To
+combine eligible lines throughout the conversation, check Join consecutive
+messages. The combined entry keeps the first timestamp and separates
+lines with a space. Different speakers, accounts, channels, recipients
+and hidden lines break a chain. Exclude selected affects a whole chain.
+Reset filters restores original messages. Only the preview is exported.
+
+GAME FILE PROTECTION  |  2.9
+The archive lists demo recordings and opens them for reading only.
+It does not send any game commands, modify settings, or access game memory.
+Use /demo_record Name and /demo_record_stop in the game yourself.
+When saving, the session title supplies the filename. Choose an existing
+folder outside the game installation. The archive creates a new TXT or HTML
+file only. Change the title if the name already exists. Text logs must
+also be outside the game folder. Paste is manual and local.
+The Windows installer uses your per-user Programs folder and Start menu.
+
+CHARACTERS & @HANDLES
+Import a chat, then choose Characters & @handles below the preview.
+Check a character to exclude messages with that character in the header.
+Check an account to exclude all its characters wherever the handle is shown.
+Either side of a private tell can match. Names match across accounts.
+The two options below the lists hide header labels without removing messages.
+Mentions in message text stay visible. Review the preview before sharing.
+Reset filters restores excluded people. Exclusions apply to the current log.
+PASTE CHAT
+Copy the whole chat history in game. Choose Paste chat, click Paste from clipboard or press Ctrl+V in the
+dialog, edit if needed and select Import chat. Each nonblank line becomes a
+separate entry. Save before replacing the preview or closing the window.
+
+Select Hide info and system lines to hide recognized categories like Info,
+System, Combat, Loot and Notifications. Uncheck unwanted channels. In Exclude
+phrases, type one or more phrases separated by semicolons. Any match in the
+original message, including its sender, handle or channel, hides the line.
+Highlight part of one or more messages and choose Exclude selected. Undo
+restores the last manual exclusion. Reset filters restores all entries.
+Check the preview before saving. Unlabeled notices may require manual removal.
+
+CHAMPIONS CHAT ARCHIVE 2.9
+Run ChampionsArchive.exe normally, with no installation or helper.
+
+1. In game, type /demo_record NightPatrol and later /demo_record_stop.
+   Use a different recording name each time.
+2. In the archive choose Refresh list, then select the finished recording.
+   You can also drag a .demo or .txt file into the window. Open log starts
+   in the previous archive location if available.
+3. Choose channels and a character, or search for words. A character matches
+   either side of a tell. No tells selects all channels except recognized
+   private, tell and whisper channels. Review the preview before sharing.
+4. Set the session title, then Save TXT or Save HTML. The title supplies
+   the filename and HTML heading. Export uses the selected filters and
+   display options. Original demos remain untouched.
+
+Times in demos are elapsed, not wall-clock. Hiding handles does not redact
+mentions in message bodies. A plain text file without channel labels or
+timestamps cannot restore them. This viewer does not launch or control the
+game, monitor the clipboard, run elevated helpers or automatically save files.
+The previous archive stays in %LOCALAPPDATA%\Champions Chat Archive.
+Each new file starts with all channels selected, including private tells.
+
+UPDATE CHECKS
+At startup the archive checks this project's latest stable GitHub release.
+Select Check updates or the new version button to check manually. No chats,
+files or character names are sent. Downloads require confirmation. The app
+verifies the GitHub SHA-256 digest and saves a new installer. Save your
+work and close the app before running it. Source and build instructions
+are at https://github.com/thecoffeemagegaming/ChampionsChatArchive

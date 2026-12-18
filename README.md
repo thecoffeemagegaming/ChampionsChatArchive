@@ -1,0 +1,25 @@
+# Champions Chat Archive
+
+<img src="src/HeroChat.png" width="100" alt="Masked chat bubble">
+
+A Windows desktop viewer for Champions Online conversations. Read a finished demo, paste a chat history, or open a text log. Filter channels and accounts, clean up out-of-character dialogue and join consecutive lines before exporting TXT or HTML.
+
+[Download the latest release](https://github.com/thecoffeemagegaming/ChampionsChatArchive/releases/latest) · [Quick start](QuickStart.txt)
+
+### Using the app
+
+Install with ChampionsChatArchive-Setup.exe or extract the portable ZIP. The Windows binaries are unsigned. The app looks for demos in the default Steam location. Use Open demo for other locations. Record in the game with /demo_record Name and finish with /demo_record_stop.
+
+The archive opens demos read-only. Chats stay on your computer. Recordings may include private tells. Review the preview before sharing an export.
+
+### Updates
+
+The app contacts GitHub at startup and when you click Check updates. GitHub sees normal request metadata including the client IP and app version. The app sends no conversation contents. A newer stable release lights up the update button. Downloads require your approval. The app checks the installer against the SHA-256 digest from the GitHub API before saving. This integrity check is not a publisher signature. Close the app before running the installer. Offline use is supported.
+
+### Build and release
+
+Use Windows with PowerShell 7, .NET Framework 4.8, Windows Installer and makecab. From the repository root run **pwsh -File Build.ps1**. The script compiles the app, runs synthetic tests and packages the installer and portable ZIP in out/.
+
+For each release, increase Version in Version.psd1 and generate a fresh ProductCode with **[guid]::NewGuid().ToString("B")**. Keep the MSI UpgradeCode stable. Commit and push changes to main, then run **pwsh -File Publish.ps1** with GitHub CLI authenticated as a maintainer. The script builds and publishes a stable release for that commit. Only published stable releases with a vX.Y.Z tag and ChampionsChatArchive-Setup.exe trigger the updater.
+
+Keep personal logs, demos, credentials and test exports out of commits.

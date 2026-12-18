@@ -1,0 +1,10 @@
+/out/
+/work/
+*.demo
+*.log
+*.exe
+*.msi
+*.zip
+.vs/
+*.user
+.env
