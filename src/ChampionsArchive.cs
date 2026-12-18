@@ -325,7 +325,7 @@ partial class Library:Form{
   DragDrop+=delegate(object o,DragEventArgs e){var files=(string[])e.Data.GetData(DataFormats.FileDrop);if(files.Length>0)OpenFile(files[0]);};
   BuildDashboard();ResetFilters();RefreshFiles();
   info.Text="Game files are read-only. Ctrl+V to paste chat. Only visible messages are exported.";
-  Shown+=delegate{int available=Screen.FromControl(this).WorkingArea.Height;Height=Math.Max(Height,Math.Min(925,available-48));CenterToScreen();var args=Environment.GetCommandLineArgs();if(args.Length==2){if(args[1]=="--paste")PasteWindow();else OpenFile(args[1]);}else ShowBoard(true);};
+  Shown+=delegate{int available=Screen.FromControl(this).WorkingArea.Height;Height=Math.Max(Height,Math.Min(925,available-48));CenterToScreen();if(!StartStorage()){Close();return;}var args=Environment.GetCommandLineArgs();if(args.Length==2){if(args[1]=="--paste")PasteWindow();else OpenFile(args[1]);}else ShowBoard(true);};
  }
  void RefreshFiles(){
   filling=true;
@@ -495,7 +495,7 @@ partial class Library:Form{
    if(id!=request||IsDisposed)return;
    rows=result;source=Path.GetFullPath(file);title.Text=Path.GetFileNameWithoutExtension(file);
    var parent=Directory.GetParent(source);
-   if(parent!=null && parent.Parent!=null && parent.Parent.FullName.Equals(Path.Combine(logs,"Logs"),StringComparison.OrdinalIgnoreCase))ownerName=parent.Name;
+   if(parent!=null && parent.Parent!=null && parent.Parent.FullName.Equals(library.Location,StringComparison.OrdinalIgnoreCase))ownerName=parent.Name;
    RefreshFiles();ResetFilters();
    info.Text=Path.GetFileName(file)+(rows.Length==0?"   •   No readable chat found. Check that recording has stopped.":"   •   Only the filtered messages will be saved."+(ext==".demo"?" Times are relative to the start of the recording.":""));
   }catch(Exception e){if(id==request)info.Text="Could not open file. "+e.Message;}
@@ -566,7 +566,7 @@ static class FileGuard {
    throw new IOException("Unrecognized path. Choose a standard Windows folder.");
   }
  }
- static void OutsideGame(string folder){
+ internal static void OutsideGame(string folder){
   for(var d=new DirectoryInfo(folder);d!=null;d=d.Parent){
    if(Regex.IsMatch(d.Name,@"^Champions\s*Online$",RegexOptions.IgnoreCase) ||
       File.Exists(Path.Combine(d.FullName,"Champions Online.exe")) ||

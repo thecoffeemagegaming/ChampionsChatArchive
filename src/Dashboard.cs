@@ -8,8 +8,34 @@ using System.Diagnostics;
 using System.Text.RegularExpressions;
 
 internal sealed class LogStore {
-    internal readonly string Parent;
-    internal LogStore(string parent){ Parent=Path.GetFullPath(parent); }
+    internal readonly string Location;
+    internal LogStore(string parent){ Location=Path.GetFullPath(Path.Combine(parent,"Logs")); }
+    private LogStore(string folder,bool create){
+        Location=CheckedPath(folder);
+        if(!create && !Directory.Exists(Location))throw new IOException("Choose an existing folder or select Create a new folder here.");
+        SafeDir(Location);
+    }
+    static string CheckedPath(string value){
+        if(string.IsNullOrWhiteSpace(value)||!Regex.IsMatch(value,@"^[A-Za-z]:[\\/]"))
+            throw new IOException("Select a folder on a local drive.");
+        string path=Path.GetFullPath(value).TrimEnd('\\');
+        if(path.Length<4 || path.Length>170)throw new IOException("Choose a dedicated folder with a shorter path, not a drive root.");
+        FileGuard.OutsideGame(path);
+        return path;
+    }
+    internal static LogStore At(string folder,bool create){return new LogStore(folder,create);}
+    internal static string NewFolder(string parent,string name){
+        if(!Directory.Exists(parent)||!Regex.IsMatch(parent,@"^[A-Za-z]:[\\/]"))throw new IOException("Choose an existing parent folder first.");
+        string value=CheckedPath(Path.Combine(parent,Validate(name,60)));
+        if(Directory.Exists(value)||File.Exists(value))throw new IOException("That folder already exists. Browse to it directly or choose another name.");
+        return value;
+    }
+    internal void Probe(){
+        string root=Root;
+        Directory.GetDirectories(root);
+        string temp=Path.Combine(root,".archive-"+Guid.NewGuid().ToString("N")+".tmp");
+        using(var f=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None,4096,FileOptions.DeleteOnClose)){f.WriteByte(1);}
+    }
     internal static string Validate(string value,int max){
         string name=value.Trim();
         if(name.Length==0 || name.Length>max || name.EndsWith(".") ||
@@ -19,6 +45,7 @@ internal sealed class LogStore {
         return name;
     }
     static string SafeDir(string folder){
+        FileGuard.OutsideGame(folder);
         if(!Directory.Exists(folder)){
             var parent=Directory.GetParent(folder);
             if(parent==null)throw new IOException("Local folder unavailable.");
@@ -30,7 +57,7 @@ internal sealed class LogStore {
         FileGuard.Destination(folder,"log",false);
         return folder;
     }
-    internal string Root { get {return SafeDir(Path.Combine(SafeDir(Parent),"Logs"));} }
+    internal string Root { get {return SafeDir(Location);} }
     internal string[] Characters(){
         return new DirectoryInfo(Root).GetDirectories().Where(d=>(d.Attributes&FileAttributes.ReparsePoint)==0)
             .Select(d=>d.Name).OrderBy(x=>x,StringComparer.OrdinalIgnoreCase).ToArray();
@@ -100,6 +127,9 @@ partial class Library {
         board=Put(new Panel(),"",0,80,1060,600);board.BackColor=BackColor;board.Anchor=fill;
         Heading("My chat logs",24,17,380,21);
         stats=Heading("",26,64,720,10);stats.ForeColor=soft;
+        BoardButton("Change folder",659,25,169,delegate{
+            if(ChooseStorage(false,null)){findLog.Clear();roster.SelectedIndex=-1;ownerName="";LoadDashboard();}
+        },AnchorStyles.Top|AnchorStyles.Right);
         BoardButton("Open Logs folder",842,25,192,delegate{Process.Start("explorer.exe","\""+library.Root+"\"");},AnchorStyles.Top|AnchorStyles.Right);
         Heading("CHARACTERS",25,115,224,10).ForeColor=mint;
         Heading("SAVED CHATS",305,115,174,10).ForeColor=mint;
@@ -161,7 +191,8 @@ partial class Library {
             var players=catalog.Select(f=>f.Directory.Name).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(n=>n).ToArray();
             roster.Items.AddRange(players);
             roster.SelectedIndex=prior==null?0:Math.Max(0,roster.Items.IndexOf(prior));
-            stats.Text=players.Length+" characters    /    "+catalog.Length+" saved chats    /    On this computer";
+            stats.Text=players.Length+" characters    /    "+catalog.Length+" saved chats    /    "+library.Location;
+            stats.AutoEllipsis=true;tips.SetToolTip(stats,library.Location);
         }catch(Exception e){catalog=new FileInfo[0];stats.Text=e.Message;}
         finally{loadingBoard=false;}
         FilterDashboard();
@@ -210,7 +241,7 @@ partial class Library {
                     }else{
                         library.Save(player.Text,name.Text,shown);
                         ownerName=player.Text.Trim();title.Text=name.Text.Trim();
-                        info.Text="Saved to Logs\\"+ownerName+"\\"+title.Text+".txt    •    Open Dashboard to browse.";
+                        info.Text="Saved to "+Path.Combine(library.Location,ownerName,title.Text+".txt");
                     }
                     f.DialogResult=DialogResult.OK;
                 }catch(Exception e){note.ForeColor=gold;note.Text=e.Message;}

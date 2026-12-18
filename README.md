@@ -10,7 +10,7 @@ A Windows desktop viewer for Champions Online conversations. Read a finished dem
 
 Choose **Download** in the editor to save your filtered transcript. Select a character or type a new one, then give the chat a title. The dashboard groups conversations by character and lets you search, reopen and rename them. Download saves all visible speakers. Only the speaker filter limits who appears.
 
-Logs are plain text under `%LOCALAPPDATA%\Champions Chat Archive\Logs\<Character>\<Title>.txt`. They stay separate from the installation directory and GitHub. Use **Open Logs folder** to back them up.
+On first launch, choose an existing local folder or create a new one. The app remembers your selection for your Windows account. **Change folder** switches libraries without moving files. Use a dedicated folder because the dashboard lists text logs from its immediate subfolders. A cloud-synced folder may sync your logs. The default location is `%LOCALAPPDATA%\Champions Chat Archive\Logs\<Character>\<Title>.txt`. They stay separate from the installation directory and GitHub. Use **Open Logs folder** to back them up.
 
 ### Using the app
 
@@ -29,4 +29,5 @@ Use Windows with PowerShell 7, .NET Framework 4.8, Windows Installer and makecab
 For each release, increase Version in Version.psd1 and generate a fresh ProductCode with **[guid]::NewGuid().ToString("B")**. Keep the MSI UpgradeCode stable. Commit and push changes to main, then run **pwsh -File Publish.ps1** with GitHub CLI authenticated as a maintainer. The script builds and publishes a stable release for that commit. Only published stable releases with a vX.Y.Z tag and ChampionsChatArchive-Setup.exe trigger the updater.
 
 Keep personal logs, demos, credentials and test exports out of commits.
+
 

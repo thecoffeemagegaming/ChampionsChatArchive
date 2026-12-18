@@ -1,7 +1,17 @@
-DASHBOARD  /  VERSION 3.0
+CHOOSE YOUR LOGS FOLDER
+On first launch, use the default, browse to an existing dedicated folder,
+or browse to a parent directory and check Create a new folder here. Type a
+name and click Create and use. The preview shows where each chat goes.
+The archive remembers this location for your Windows account.
+Use Change folder on the dashboard to switch again. Existing logs remain
+in their current folder. Switch back to see them. Each character folder
+can contain plain text files visible in the dashboard. If you choose a
+synced folder, your sync provider may upload the contents.
+
+DASHBOARD  /  VERSION 3.1
 Paste chat or open a recording. Filter the conversation in the editor.
 Click Download, select or type your character and edit the chat title.
-Download saves the visible messages, including other speakers, in
+Download saves the visible messages, including other speakers, in the chosen folder. Default location
 %LOCALAPPDATA%\Champions Chat Archive\Logs\<Character>\<Title>.txt
 The character you choose for filing is independent of the speaker filter.
 Use Dashboard to search titles, reopen a conversation or edit a title.
@@ -9,7 +19,7 @@ Repeated titles are allowed under different characters. Use Save TXT
 and Save HTML for separate exports. Logs are local plain text. Keep a
 backup and review private messages before sharing.
 
-DIALOGUE TOOLS   /   VERSION 3.0
+DIALOGUE TOOLS   /   VERSION 3.1
 Both options start off. Select Hide OOC to omit OOC channels, OOC: or
 [OOC] prefixes, and ((comments)). It also hides lines starting with ((
 or ending with )) when the other marker is missing. Inline comments are
@@ -24,7 +34,7 @@ lines with a space. Different speakers, accounts, channels, recipients
 and hidden lines break a chain. Exclude selected affects a whole chain.
 Reset filters restores original messages. Only the preview is exported.
 
-GAME FILE PROTECTION  |  3.0
+GAME FILE PROTECTION  |  3.1
 The archive lists demo recordings and opens them for reading only.
 It does not send any game commands, modify settings, or access game memory.
 Use /demo_record Name and /demo_record_stop in the game yourself.
@@ -55,7 +65,7 @@ Highlight part of one or more messages and choose Exclude selected. Undo
 restores the last manual exclusion. Reset filters restores all entries.
 Check the preview before saving. Unlabeled notices may require manual removal.
 
-CHAMPIONS CHAT ARCHIVE 3.0
+CHAMPIONS CHAT ARCHIVE 3.1
 Run ChampionsArchive.exe normally, with no installation or helper.
 
 1. In game, type /demo_record NightPatrol and later /demo_record_stop.
@@ -84,4 +94,5 @@ files or character names are sent. Downloads require confirmation. The app
 verifies the GitHub SHA-256 digest and saves a new installer. Save your
 work and close the app before running it. Source and build instructions
 are at https://github.com/thecoffeemagegaming/ChampionsChatArchive
+
 
