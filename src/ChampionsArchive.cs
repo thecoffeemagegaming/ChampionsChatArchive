@@ -298,7 +298,8 @@ partial class Library:Form{
   ButtonAt("Reset filters",20,621,244,ResetFilters);
   foreach(Control sidebar in Controls)if(sidebar.Left<284 && sidebar.Top>=395)sidebar.Anchor=AnchorStyles.Bottom|AnchorStyles.Left;
   channels.Anchor=AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Left;
-  Caption("SESSION TITLE",305,96,240);FieldBox(title,305,118,455);
+  Caption("SESSION TITLE",305,96,240);FieldBox(title,305,118,320);
+  download=ButtonAt("Download",638,118,124,()=>SaveLog(null));download.BackColor=gold;download.ForeColor=BackColor;download.Anchor=right;
   txt=ButtonAt("Save TXT",774,118,122,()=>Save(false));html=ButtonAt("Save HTML",908,118,130,()=>Save(true));txt.Anchor=html.Anchor=right;txt.BackColor=html.BackColor=Color.FromArgb(25,101,127);
   Caption("SEARCH MESSAGES",305,166,265);FieldBox(search,305,188,342);search.TextChanged+=delegate{Filter();};
   Caption("EXCLUDE PHRASES   •   SEPARATE WITH ;",662,166,370);FieldBox(omit,662,188,376);omit.TextChanged+=delegate{Filter();};
@@ -322,9 +323,9 @@ partial class Library:Form{
   Put(info,"",305,628,733,48);info.ForeColor=soft;info.Anchor=AnchorStyles.Left|AnchorStyles.Bottom|AnchorStyles.Right;
   AllowDrop=true;DragEnter+=delegate(object o,DragEventArgs e){if(e.Data.GetDataPresent(DataFormats.FileDrop))e.Effect=DragDropEffects.Copy;};
   DragDrop+=delegate(object o,DragEventArgs e){var files=(string[])e.Data.GetData(DataFormats.FileDrop);if(files.Length>0)OpenFile(files[0]);};
-  ResetFilters();RefreshFiles();
+  BuildDashboard();ResetFilters();RefreshFiles();
   info.Text="Game files are read-only. Ctrl+V to paste chat. Only visible messages are exported.";
-  Shown+=delegate{int available=Screen.FromControl(this).WorkingArea.Height;Height=Math.Max(Height,Math.Min(925,available-48));CenterToScreen();var args=Environment.GetCommandLineArgs();if(args.Length==2){if(args[1]=="--paste")PasteWindow();else OpenFile(args[1]);}};
+  Shown+=delegate{int available=Screen.FromControl(this).WorkingArea.Height;Height=Math.Max(Height,Math.Min(925,available-48));CenterToScreen();var args=Environment.GetCommandLineArgs();if(args.Length==2){if(args[1]=="--paste")PasteWindow();else OpenFile(args[1]);}else ShowBoard(true);};
  }
  void RefreshFiles(){
   filling=true;
@@ -443,7 +444,7 @@ partial class Library:Form{
   throw new Exception("No text found. Select the game chat history, press Ctrl+C, then try again.");
  }
  protected override bool ProcessCmdKey(ref Message msg,Keys key){
-  if((key==(Keys.Control|Keys.V)||key==(Keys.Shift|Keys.Insert)) && !title.Focused && !search.Focused && !omit.Focused){
+  if(!findLog.Focused && (key==(Keys.Control|Keys.V)||key==(Keys.Shift|Keys.Insert)) && !title.Focused && !search.Focused && !omit.Focused){
    PasteWindow(true);return true;
   }
   return base.ProcessCmdKey(ref msg,key);
@@ -475,7 +476,7 @@ partial class Library:Form{
    f.Shown+=delegate{box.Focus();if(immediate)insert();};
    if(f.ShowDialog(this)!=DialogResult.OK)return;
    var imported=Entry.Paste(box.Text);if(imported.Length==0)return;
-   request++;source="";rows=imported;title.Text="Chat "+DateTime.Now.ToString("yyyy-MM-dd HHmmss");
+   ShowBoard(false);ownerName="";request++;source="";rows=imported;title.Text="Chat "+DateTime.Now.ToString("yyyy-MM-dd HHmmss");
    filling=true;demos.SelectedIndex=0;filling=false;ResetFilters();
    info.Text="Pasted chat is in memory only. Highlight unwanted messages and click Exclude selected. Save before opening another log.";
   }
@@ -486,13 +487,15 @@ partial class Library:Form{
   }
  }
  async void OpenFile(string file){
-  int id=++request;
+  ShowBoard(false);ownerName="";int id=++request;
   try{
    string ext=Path.GetExtension(file).ToLowerInvariant();if(ext!=".demo" && ext!=".txt")throw new Exception("Choose a .demo or .txt file.");
    info.Text="Reading "+Path.GetFileName(file)+"…";source="";rows=new Entry[0];ResetFilters();
    var result=await Task.Run(()=> (ext==".demo"?Demo.Read(file):File.ReadAllLines(FileGuard.TextSource(file))).Where(x=>!string.IsNullOrWhiteSpace(x)).Select(x=>new Entry(x)).ToArray());
    if(id!=request||IsDisposed)return;
    rows=result;source=Path.GetFullPath(file);title.Text=Path.GetFileNameWithoutExtension(file);
+   var parent=Directory.GetParent(source);
+   if(parent!=null && parent.Parent!=null && parent.Parent.FullName.Equals(Path.Combine(logs,"Logs"),StringComparison.OrdinalIgnoreCase))ownerName=parent.Name;
    RefreshFiles();ResetFilters();
    info.Text=Path.GetFileName(file)+(rows.Length==0?"   •   No readable chat found. Check that recording has stopped.":"   •   Only the filtered messages will be saved."+(ext==".demo"?" Times are relative to the start of the recording.":""));
   }catch(Exception e){if(id==request)info.Text="Could not open file. "+e.Message;}
@@ -521,9 +524,9 @@ partial class Library:Form{
   shown=visible.Select(r=>r.Render(names.Checked,times.Checked,labels.Checked,noNames)).ToArray();
   preview.Clear();preview.SelectionColor=ForeColor;
   preview.Text=shown.Length==0?(rows.Length==0?"  Paste chat, open a demo, or open an existing text log.":"  No messages match these filters."):string.Join("\n\n",shown);
-  welcome.Visible=rows.Length==0;preview.Visible=rows.Length>0;Highlight();
+  welcome.Visible=!board.Visible && rows.Length==0;preview.Visible=!board.Visible && rows.Length>0;Highlight();
   total.Text=originals.Sum(group=>group.Count)+" of "+rows.Length+" messages    /    "+shown.Length+" entries";
-  txt.Enabled=html.Enabled=shown.Length>0;
+  download.Enabled=txt.Enabled=html.Enabled=shown.Length>0;
  }
  string saveFolder=Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
  void Save(bool web){
@@ -604,4 +607,3 @@ static class FileGuard {
   using(var writer=new StreamWriter(stream,Encoding.UTF8))writer.Write(data);
  }
 }
-

@@ -28,7 +28,8 @@ class T28{
  F<CheckBox>("chain").Checked=true;Test(See().Length==5,"Channel, handle and recipient boundaries");
  Load("[10:00] [Local] One: Yes\r[10:00] [Local] Two: No\r[10:01] [Local] One: Yes");
  F<CheckBox>("chain").Checked=true;F<TextBox>("search").Text="yes";Test(See().Length==2,"No joining across filtered speakers");
- lib.Dispose();UpdateTests.Run();
+ lib.Dispose();UpdateTests.Run();DashboardTests.Run();
  }
 }
+
 

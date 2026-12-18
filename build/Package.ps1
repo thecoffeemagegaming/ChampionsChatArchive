@@ -33,7 +33,8 @@ Table Property 'Property CHAR(72) NOT NULL,Value CHAR(0) NOT NULL' Property
 Table Directory 'Directory CHAR(72) NOT NULL,Directory_Parent CHAR(72),DefaultDir CHAR(255) NOT NULL' Directory
 Table Component 'Component CHAR(72) NOT NULL,ComponentId CHAR(38),Directory_ CHAR(72) NOT NULL,Attributes SHORT NOT NULL,Condition CHAR(255),KeyPath CHAR(72)' Component
 Table Feature 'Feature CHAR(38) NOT NULL,Feature_Parent CHAR(38),Title CHAR(64),Description CHAR(255),Display SHORT,Level SHORT NOT NULL,Directory_ CHAR(72),Attributes SHORT NOT NULL' Feature
-Table FeatureComponents 'Feature_ CHAR(38) NOT NULL,Component_ CHAR(72) NOT NULL' 'Feature_'
+Table FeatureComponents 'Feature_ CHAR(38) NOT NULL,Component_ CHAR(72) NOT NULL' 'Feature_~~,~~Component_'
+Table CreateFolder 'Directory_ CHAR(72) NOT NULL,Component_ CHAR(72) NOT NULL' 'Directory_~~,~~Component_'
 Table File 'File CHAR(72) NOT NULL,Component_ CHAR(72) NOT NULL,FileName CHAR(255) NOT NULL,FileSize LONG NOT NULL,Version CHAR(72),Language CHAR(20),Attributes SHORT,Sequence SHORT NOT NULL' File
 Table Media 'DiskId SHORT NOT NULL,LastSequence LONG NOT NULL,DiskPrompt CHAR(64),Cabinet CHAR(255),VolumeLabel CHAR(32),Source CHAR(72)' DiskId
 Table Shortcut 'Shortcut CHAR(72) NOT NULL,Directory_ CHAR(72) NOT NULL,Name CHAR(128) NOT NULL,Component_ CHAR(72) NOT NULL,Target CHAR(72) NOT NULL,Arguments CHAR(255),Description CHAR(255),Hotkey SHORT,Icon_ CHAR(72),IconIndex SHORT,ShowCmd SHORT,WkDir CHAR(72)' Shortcut
@@ -48,6 +49,8 @@ $props.Remove('ARPPIcon');$props.ARPPRODUCTICON='Archive.ico'
 foreach($p in $props.GetEnumerator()){Row Property @($p.Key,$p.Value)}
 Row Directory @('TARGETDIR',$null,'SourceDir')
 Row Directory @('LocalAppDataFolder','TARGETDIR','.')
+Row Directory @('ARCHIVEDATA','LocalAppDataFolder','CHAMPARC|Champions Chat Archive')
+Row Directory @('LOGDIRECTORY','ARCHIVEDATA','Logs')
 Row Directory @('ProgramsUser','LocalAppDataFolder','Programs')
 Row Directory @('INSTALLDIR','ProgramsUser','CHAMPARC|Champions Chat Archive')
 Row Directory @('ProgramMenuFolder','TARGETDIR','.')
@@ -55,6 +58,10 @@ Row Component @('App','{9169D636-8B1D-4526-A092-4D6512FFDE0D}','INSTALLDIR',4,$n
 Row Registry @('InstallPath',1,'Software\ChampionsChatArchive','InstallPath','[INSTALLDIR]','App')
 Row Feature @('Archive',$null,'Champions Chat Archive',$null,1,1,'INSTALLDIR',0)
 Row FeatureComponents @('Archive','App')
+Row Component @('LocalLogs','{2760FC90-87A7-466D-B631-DCCEFEC75888}','LOGDIRECTORY',4,$null,'LogsPath')
+Row Registry @('LogsPath',1,'Software\ChampionsChatArchive','LogsPath','[LOGDIRECTORY]','LocalLogs')
+Row FeatureComponents @('Archive','LocalLogs')
+Row CreateFolder @('LOGDIRECTORY','LocalLogs')
 Row File @('ArchiveBinary','App','CHAMPARC.EXE|ChampionsArchive.exe',[int](Get-Item $src).Length,$null,$null,512,1)
 Row Media @(1,1,$null,'#archive.cab',$null,$null)
 Row Icon @('Archive.ico',(Get-Item 'src\Archive.ico'))
@@ -69,3 +76,4 @@ $r=$wi.CreateRecord(2);$r.StringData(1)='archive.cab';$r.SetStream(2,$cab);$v.Ex
 $summary=$db.SummaryInformation(15)
 $summary.Property(1)=1252;$summary.Property(2)='Installation Database';$summary.Property(3)='Champions Chat Archive';$summary.Property(4)='Champions Chat Archive';$summary.Property(7)='Intel;1033';$summary.Property(9)=[guid]::NewGuid().ToString("B").ToUpper();$summary.Property(14)=500;$summary.Property(15)=10;$summary.Property(18)='Champions Chat Archive Setup';$summary.Persist();$db.Commit()
 $msi | Set-Content work\packagepath.txt
+

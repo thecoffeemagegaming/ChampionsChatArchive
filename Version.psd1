@@ -1,4 +1,5 @@
 @{
- Version='2.9.0'
- ProductCode='{31CE21CA-161E-4F26-9939-7F31EE302DBA}'
+ Version='3.0.0'
+ ProductCode='{C227C0D0-64A0-4763-A49A-9FA62F89ED12}'
 }
+
