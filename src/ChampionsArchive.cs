@@ -207,6 +207,19 @@ class Welcome:Panel{
  }
 }
 partial class Library:Form{
+ Studio studio;
+ void OpenStudio(){
+  if(studio==null){
+   studio=new Studio(library,source,delegate{studio.Hide();AllowDrop=true;},delegate(string path){
+    if(rows.Length>0 && !path.Equals(source,StringComparison.OrdinalIgnoreCase) && MessageBox.Show(this,"Replace the current chat preview? Save changes first.","Read demo chat",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
+    studio.Hide();AllowDrop=true;
+    if(path.Equals(source,StringComparison.OrdinalIgnoreCase))ShowBoard(false);else OpenFile(path);
+   });
+   studio.Visible=false;Controls.Add(studio);studio.Dock=DockStyle.Fill;
+  }
+  studio.Sync(library,source,board.Visible&&roster.SelectedIndex>0?roster.Text:ownerName);
+  AllowDrop=false;studio.Show();studio.BringToFront();studio.Focus();
+ }
  Color card=Color.FromArgb(30,44,65),mint=Color.FromArgb(110,228,201),soft=Color.FromArgb(174,195,218);
  TextBox title=new TextBox(),search=new TextBox();
  RichTextBox preview=new RichTextBox();
@@ -246,8 +259,8 @@ partial class Library:Form{
   using(var b=new System.Drawing.Drawing2D.LinearGradientBrush(new Rectangle(0,0,w,80),Color.FromArgb(24,44,75),Color.FromArgb(13,24,43),0f))g.FillRectangle(b,0,0,w,80);
   using(var b=new SolidBrush(Color.FromArgb(16,110,187,255)))for(int i=365;i<520;i+=17)g.FillPolygon(b,new[]{new Point(i,0),new Point(i+7,0),new Point(i-43,80),new Point(i-50,80)});
   Art.Crest(g,17,9,1.2f);
-  using(var f=new Font("Segoe UI",17,FontStyle.Bold))TextRenderer.DrawText(g,"CHAMPIONS",f,new Point(86,10),Color.White);
-  using(var f=new Font("Segoe UI",9,FontStyle.Bold))TextRenderer.DrawText(g,"C H A T    A R C H I V E",f,new Point(90,44),gold);
+  using(var f=new Font("Segoe UI",17,FontStyle.Bold))TextRenderer.DrawText(g,"CHAMPION",f,new Point(86,10),Color.White);
+  using(var f=new Font("Segoe UI",9,FontStyle.Bold))TextRenderer.DrawText(g,"C O M P A N I O N",f,new Point(90,44),gold);
   using(var pen=new Pen(Color.FromArgb(44,63,90))){
    g.DrawLine(pen,0,79,w,79);g.DrawLine(pen,284,80,284,h);g.DrawLine(pen,305,278,w-22,278);
    g.DrawLine(pen,20,224,264,224);g.DrawLine(pen,20,h-236,264,h-236);
@@ -276,11 +289,13 @@ partial class Library:Form{
   preview.Select(0,0);preview.ScrollToCaret();
  }
  public Library(){
-  Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);Text="Champions Chat Archive "+BuildInfo.Version;Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(10,18,33);ForeColor=Color.FromArgb(230,238,250);
-  DoubleBuffered=true;ResizeRedraw=true;ClientSize=new Size(1060,680);MinimumSize=Size;StartPosition=FormStartPosition.CenterScreen;
+  Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);Text="Champion Companion "+BuildInfo.Version;Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(10,18,33);ForeColor=Color.FromArgb(230,238,250);
+  DoubleBuffered=true;ResizeRedraw=true;ClientSize=new Size(1060,680);StartPosition=FormStartPosition.CenterScreen;
   var right=AnchorStyles.Top|AnchorStyles.Right;
   welcome.Click+=delegate{PasteWindow();};welcome.Cursor=Cursors.Hand;
   SetupUpdates();
+  var player=ButtonAt("Demo player",291,21,139,OpenStudio);player.BackColor=Color.Teal;player.Anchor=right;
+  FormClosing+=delegate(object sender,FormClosingEventArgs e){if(studio!=null&&studio.Busy){studio.StopPlayback();e.Cancel=true;MessageBox.Show("Stopping playback and clearing the temporary copy. Close again after cleanup.");}};
   var paste=ButtonAt("Paste chat",604,21,144,PasteWindow);paste.BackColor=gold;paste.ForeColor=BackColor;paste.Anchor=right;
   ButtonAt("Open demo",760,21,136,()=>Pick(false)).Anchor=right;
   ButtonAt("Open log",908,21,130,()=>Pick(true)).Anchor=right;
@@ -325,6 +340,7 @@ partial class Library:Form{
   DragDrop+=delegate(object o,DragEventArgs e){var files=(string[])e.Data.GetData(DataFormats.FileDrop);if(files.Length>0)OpenFile(files[0]);};
   BuildDashboard();ResetFilters();RefreshFiles();
   info.Text="Game files are read-only. Ctrl+V to paste chat. Only visible messages are exported.";
+  MinimumSize=new Size(1168,772);
   Shown+=delegate{int available=Screen.FromControl(this).WorkingArea.Height;Height=Math.Max(Height,Math.Min(925,available-48));CenterToScreen();if(!StartStorage()){Close();return;}var args=Environment.GetCommandLineArgs();if(args.Length==2){if(args[1]=="--paste")PasteWindow();else OpenFile(args[1]);}else ShowBoard(true);};
  }
  void RefreshFiles(){
@@ -444,6 +460,7 @@ partial class Library:Form{
   throw new Exception("No text found. Select the game chat history, press Ctrl+C, then try again.");
  }
  protected override bool ProcessCmdKey(ref Message msg,Keys key){
+  if(studio!=null&&studio.Visible)return base.ProcessCmdKey(ref msg,key);
   if(!findLog.Focused && (key==(Keys.Control|Keys.V)||key==(Keys.Shift|Keys.Insert)) && !title.Focused && !search.Focused && !omit.Focused){
    PasteWindow(true);return true;
   }
@@ -588,7 +605,7 @@ static class FileGuard {
   return p;
  }
  public static string InstallerDestination(string folder,Version version){
-  string checkedPath=Destination(folder,"ChampionsChatArchive-Setup-"+version,false);
+  string checkedPath=Destination(folder,"ChampionCompanion-Setup-"+version,false);
   return Path.ChangeExtension(checkedPath,".exe");
  }
  public static string Destination(string folder,string name,bool html){

@@ -68,6 +68,7 @@ internal sealed class LogStore {
           .Where(f=>f.Extension.Equals(".txt",StringComparison.OrdinalIgnoreCase)&&(f.Attributes&FileAttributes.ReparsePoint)==0)
           .OrderByDescending(f=>f.LastWriteTimeUtc).ToArray();
     }
+    internal string PhotoFolder(string name){return SafeDir(Path.Combine(SafeDir(Path.Combine(Root,Validate(name,60))),"Screenshots"));}
     internal string Save(string character,string title,string[] lines){
         string c=Validate(character,60), t=Validate(title,100);
         if(lines.Length==0)throw new IOException("No visible messages to download.");
@@ -121,7 +122,7 @@ partial class Library {
     void BoardError(Exception ex){MessageBox.Show(this,ex.Message,"Local logs",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
     void BuildDashboard(){
         library=new LogStore(logs);
-        home=ButtonAt("Dashboard",263,21,135,delegate{ShowBoard(!board.Visible);});
+        home=ButtonAt("Dashboard",171,21,105,delegate{ShowBoard(!board.Visible);});
         home.Anchor=AnchorStyles.Top|AnchorStyles.Right;
         editorControls=Controls.Cast<Control>().Where(c=>c.Top>=80).ToArray();
         board=Put(new Panel(),"",0,80,1060,600);board.BackColor=BackColor;board.Anchor=fill;
@@ -250,3 +251,4 @@ partial class Library {
         }
     }
 }
+

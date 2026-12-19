@@ -1,10 +1,16 @@
-# Champions Chat Archive
+# Champion Companion
 
 <img src="src/HeroChat.png" width="100" alt="Masked chat bubble">
 
 A Windows desktop viewer for Champions Online conversations. Read a finished demo, paste a chat history, or open a text log. Filter channels and accounts, clean up out-of-character dialogue and join consecutive lines before exporting TXT or HTML.
 
 [Download the latest release](https://github.com/thecoffeemagegaming/ChampionsChatArchive/releases/latest) · [Quick start](QuickStart.txt)
+
+### Demo player and character gallery
+
+Open Demo player from the dashboard or chat editor. Choose a trusted local recording in the default Steam demos folder. Play demo hosts a temporary copy of the installed game client inside the app. Render frames generates a short set of stills. Both operations need about 10 GB free on the temporary drive. Run them only when the game is not being patched. A brief separate window may appear before playback attaches. Playback depends on the installed game build and graphics drivers.
+
+Read demo chat opens the selected recording in the editor. Back to chats preserves the previous preview. Camera controls apply on the next run. Saved JPEGs go into each character's Screenshots subfolder. No recordings, game assets or saved images are included in the package.
 
 ### Dashboard
 
@@ -14,7 +20,7 @@ On first launch, choose an existing local folder or create a new one. The app re
 
 ### Using the app
 
-Install with ChampionsChatArchive-Setup.exe or extract the portable ZIP. The Windows binaries are unsigned. The app looks for demos in the default Steam location. Use Open demo for other locations. Record in the game with /demo_record Name and finish with /demo_record_stop.
+Install with ChampionCompanion-Setup.exe or extract the portable ZIP. The Windows binaries are unsigned. The app looks for demos in the default Steam location. Use Open demo for other locations. Record in the game with /demo_record Name and finish with /demo_record_stop.
 
 The archive opens demos read-only. Chats stay on your computer. Recordings may include private tells. Review the preview before sharing an export.
 
@@ -26,8 +32,6 @@ The app contacts GitHub at startup and when you click Check updates. GitHub sees
 
 Use Windows with PowerShell 7, .NET Framework 4.8, Windows Installer and makecab. From the repository root run **pwsh -File Build.ps1**. The script compiles the app, runs synthetic tests and packages the installer and portable ZIP in out/.
 
-For each release, increase Version in Version.psd1 and generate a fresh ProductCode with **[guid]::NewGuid().ToString("B")**. Keep the MSI UpgradeCode stable. Commit and push changes to main, then run **pwsh -File Publish.ps1** with GitHub CLI authenticated as a maintainer. The script builds and publishes a stable release for that commit. Only published stable releases with a vX.Y.Z tag and ChampionsChatArchive-Setup.exe trigger the updater.
+For each release, increase Version in Version.psd1 and generate a fresh ProductCode with **[guid]::NewGuid().ToString("B")**. Keep the MSI UpgradeCode stable. Commit and push changes to main, then run **pwsh -File Publish.ps1** with GitHub CLI authenticated as a maintainer. The script builds and publishes a stable release for that commit. Only published stable releases with a vX.Y.Z tag and ChampionCompanion-Setup.exe trigger the updater.
 
 Keep personal logs, demos, credentials and test exports out of commits.
-
-

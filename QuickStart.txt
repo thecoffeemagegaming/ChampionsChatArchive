@@ -1,3 +1,26 @@
+CHAMPION COMPANION   /   4.0 LOCAL PREVIEW
+The dashboard and chat editor use your existing archive settings.
+Open Demo player to watch a recording or render photographs. Back to
+chats preserves your current conversation. Read demo chat loads the
+selected recording into the chat editor. Stop playback before switching.
+
+Use trusted recordings in the default Champions Online Steam Live\demos
+folder. Play demo and Render frames need the installed game and about
+10 GB free on the temp drive. A temporary game window can appear during
+startup. Keep the player visible while it loads. Embedded playback is
+experimental. If playback does not display, stop and try Render frames.
+The app stages a separate copy of the client and game assets. Temporary
+files are cleared on normal exit. A forced interruption can leave a
+HeroStudio- folder in Windows Temp. The preview includes no game assets.
+
+Choose a character for saving, not targeting. The camera follows the
+recorded viewpoint. Original, Full body, Close-up and Custom presets
+change the next playback or render. The start time is approximate.
+Select a frame, enter a unique title and choose Save to gallery.
+JPEGs go under your chosen library in Character\Screenshots.
+My gallery shows the latest 30 photos. Save wanted frames before
+loading a new set. Close the player with Back to chats.
+
 CHOOSE YOUR LOGS FOLDER
 On first launch, use the default, browse to an existing dedicated folder,
 or browse to a parent directory and check Create a new folder here. Type a
@@ -8,7 +31,7 @@ in their current folder. Switch back to see them. Each character folder
 can contain plain text files visible in the dashboard. If you choose a
 synced folder, your sync provider may upload the contents.
 
-DASHBOARD  /  VERSION 3.1
+DASHBOARD  /  VERSION 4.0
 Paste chat or open a recording. Filter the conversation in the editor.
 Click Download, select or type your character and edit the chat title.
 Download saves the visible messages, including other speakers, in the chosen folder. Default location
@@ -19,7 +42,7 @@ Repeated titles are allowed under different characters. Use Save TXT
 and Save HTML for separate exports. Logs are local plain text. Keep a
 backup and review private messages before sharing.
 
-DIALOGUE TOOLS   /   VERSION 3.1
+DIALOGUE TOOLS   /   VERSION 4.0
 Both options start off. Select Hide OOC to omit OOC channels, OOC: or
 [OOC] prefixes, and ((comments)). It also hides lines starting with ((
 or ending with )) when the other marker is missing. Inline comments are
@@ -34,7 +57,7 @@ lines with a space. Different speakers, accounts, channels, recipients
 and hidden lines break a chain. Exclude selected affects a whole chain.
 Reset filters restores original messages. Only the preview is exported.
 
-GAME FILE PROTECTION  |  3.1
+GAME FILE PROTECTION  |  4.0
 The archive lists demo recordings and opens them for reading only.
 It does not send any game commands, modify settings, or access game memory.
 Use /demo_record Name and /demo_record_stop in the game yourself.
@@ -65,8 +88,8 @@ Highlight part of one or more messages and choose Exclude selected. Undo
 restores the last manual exclusion. Reset filters restores all entries.
 Check the preview before saving. Unlabeled notices may require manual removal.
 
-CHAMPIONS CHAT ARCHIVE 3.1
-Run ChampionsArchive.exe normally, with no installation or helper.
+CHAMPION COMPANION 4.0
+Run ChampionCompanion.exe normally, with no installation or helper.
 
 1. In game, type /demo_record NightPatrol and later /demo_record_stop.
    Use a different recording name each time.
@@ -82,7 +105,7 @@ Run ChampionsArchive.exe normally, with no installation or helper.
 
 Times in demos are elapsed, not wall-clock. Hiding handles does not redact
 mentions in message bodies. A plain text file without channel labels or
-timestamps cannot restore them. This viewer does not launch or control the
+timestamps cannot restore them. The chat editor does not launch or control the
 game, monitor the clipboard, run elevated helpers or automatically save files.
 The previous archive stays in %LOCALAPPDATA%\Champions Chat Archive.
 Each new file starts with all channels selected, including private tells.
@@ -94,5 +117,6 @@ files or character names are sent. Downloads require confirmation. The app
 verifies the GitHub SHA-256 digest and saves a new installer. Save your
 work and close the app before running it. Source and build instructions
 are at https://github.com/thecoffeemagegaming/ChampionsChatArchive
+
 
 

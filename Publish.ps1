@@ -7,5 +7,5 @@ $remote=git ls-remote https://github.com/thecoffeemagegaming/ChampionsChatArchiv
 if(!$commit -or !$remote -or ($remote -split '\s+')[0] -ne $commit){throw 'Push your commit to main before publishing.'}
 $tag='v'+(Import-PowerShellDataFile ./Version.psd1).Version
 & ./Build.ps1
-gh release create $tag out/ChampionsChatArchive-Setup.exe out/ChampionsArchive-Portable.zip out/SHA256SUMS.txt --repo thecoffeemagegaming/ChampionsChatArchive --target $commit --title "Champions Chat Archive $tag" --generate-notes
+gh release create $tag out/ChampionCompanion-Setup.exe out/ChampionCompanion-Portable.zip out/SHA256SUMS.txt --repo thecoffeemagegaming/ChampionsChatArchive --target $commit --title "Champion Companion $tag" --generate-notes
 if($LASTEXITCODE){throw 'GitHub release failed'}

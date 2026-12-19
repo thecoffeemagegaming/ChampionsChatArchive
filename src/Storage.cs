@@ -19,7 +19,7 @@ partial class Library {
         return ChooseStorage(true,message);
     }
     bool ChooseStorage(bool first,string warning){
-        using(var f=new Form{Text="Champions Chat Archive  •  Log storage",Font=Font,BackColor=BackColor,ForeColor=ForeColor,
+        using(var f=new Form{Text="Champion Companion  •  Log storage",Font=Font,BackColor=BackColor,ForeColor=ForeColor,
             ClientSize=new Size(644,425),StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,Icon=Icon}){
             var heading=new Label{Left=24,Top=19,Width=595,Height=44,Font=new Font("Segoe UI",17,FontStyle.Bold),Text="Where should your logs go?"};
             var detail=new Label{Left=26,Top=70,Width=591,Height=57,ForeColor=soft,Text="Choose a dedicated folder. Each character gets a subfolder inside it. Switching folders leaves previous chats where they are."};
@@ -63,3 +63,4 @@ partial class Library {
         }
     }
 }
+

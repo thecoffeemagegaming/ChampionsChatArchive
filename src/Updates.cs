@@ -16,7 +16,7 @@ using System.Text.RegularExpressions;
 internal static class Updates {
     public const string Repo="thecoffeemagegaming/ChampionsChatArchive";
     public const string Web="https://github.com/"+Repo;
-    public const string Installer="ChampionsChatArchive-Setup.exe";
+    public const string Installer="ChampionCompanion-Setup.exe";
     public class Asset {
         public string name {get;set;}
         public string digest {get;set;}
@@ -45,7 +45,7 @@ internal static class Updates {
     static HttpClient Client(int limit){
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
         var c=new HttpClient{Timeout=TimeSpan.FromSeconds(25),MaxResponseContentBufferSize=limit};
-        c.DefaultRequestHeaders.UserAgent.ParseAdd("ChampionsChatArchive/"+BuildInfo.Version);
+        c.DefaultRequestHeaders.UserAgent.ParseAdd("ChampionCompanion/"+BuildInfo.Version);
         return c;
     }
     public static async Task<Release> Latest(){
@@ -68,7 +68,7 @@ partial class Library {
     Button updateButton;
     bool checking;
     void SetupUpdates(){
-        updateButton=ButtonAt("Check updates",411,21,175,delegate{CheckUpdates(true);});
+        updateButton=ButtonAt("Check updates",440,21,152,delegate{CheckUpdates(true);});
         updateButton.Anchor=AnchorStyles.Top|AnchorStyles.Right;
         Shown+=delegate{CheckUpdates(false);};
     }
@@ -81,7 +81,7 @@ partial class Library {
             var release=await Updates.Latest();
             if(IsDisposed)return;
             if(release.Number<=new Version(BuildInfo.Version)){
-                if(manual)MessageBox.Show(this,"You have version "+BuildInfo.Version+". No newer stable release is available.","Champions Chat Archive");
+                if(manual)MessageBox.Show(this,"You have version "+BuildInfo.Version+". No newer stable release is available.","Champion Companion");
                 return;
             }
             updateButton.BackColor=gold;updateButton.ForeColor=BackColor;
