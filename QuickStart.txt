@@ -1,4 +1,4 @@
-CHAMPION COMPANION 4.1    /    LOCAL PLAYER
+CHAMPION COMPANION 4.1.1    /    LOCAL PLAYER
 Choose Demo player. Pick a completed recording from the list or Browse.
 Press Play. A temporary game client renders silent JPEGs offscreen at a
 target of 12 frames per second. It needs the installed Steam version of
@@ -8,7 +8,10 @@ Pause to let it buffer. Rendering may run slower than the selected speed.
 
 Use the timeline or -10 s and +10 s. Recent frames are cached. Older
 seeks and Apply camera reload the scene. Timecodes are approximate.
-Custom camera changes distance, pitch and rotation for relative cameras.
+Pause on a scene, choose Custom camera, adjust distance, pitch and rotation,
+then click Apply camera. The player reloads the selected time and keeps
+your pause state. This is a new render, not an instantaneous adjustment.
+The player can only adjust recordings with relative camera data.
 Scroll to zoom, drag to pan, Fit to reset. Double-click the picture to
 expand it. Escape restores the controls. Space toggles playback and arrows
 skip when the picture is focused. The bottom 3.5% is trimmed to remove
@@ -113,7 +116,3 @@ files or character names are sent. Downloads require confirmation. The app
 verifies the GitHub SHA-256 digest and saves a new installer. Save your
 work and close the app before running it. Source and build instructions
 are at https://github.com/thecoffeemagegaming/ChampionsChatArchive
-
-
-
-

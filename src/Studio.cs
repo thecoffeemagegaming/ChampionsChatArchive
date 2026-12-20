@@ -156,7 +156,7 @@ sealed class Studio:UserControl {
   bar.Enabled=gallery||length>0;rate.Enabled=!gallery;
   save.Enabled=surface.HasFrame;
   foreach(var c in locked)c.Enabled=!Busy;
-  caption.Text=gallery?Path.GetFileName(photos[bar.Value]):Path.GetFileName(Selected);
+  caption.Text=gallery?Path.GetFileName(photos[bar.Value]):Path.GetFileName(Selected)+(Busy&&session.Current!=null?"    •    "+preset.Items[session.Current.Mode].ToString():"");
   count.Text=gallery?(bar.Value+1)+" / "+photos.Length:Stamp(bar.Value)+"  /  "+Stamp(length*Movie.FPS);
  }
  bool expanded;
@@ -192,11 +192,12 @@ sealed class Studio:UserControl {
   else Request(target,playing);
  }
  void Request(int target,bool run){
-  int sec=Math.Min(length-1,target/Movie.FPS);
+  target=Math.Max(0,Math.Min(target,bar.Maximum));
+  int sec=Math.Max(0,target/Movie.FPS-3);
   clip=new Movie{First=sec,Duration=length};
   session.Request(new Session.Job{Source=Selected,Mode=preset.SelectedIndex,Distance=distance.Value,Pitch=pitch.Value,Yaw=turn.Value,Clip=clip});
-  playing=run;index=-1;offset=sec*Movie.FPS;position=offset;bar.Value=offset;
-  surface.Fit();surface.SetFrame(null);surface.Waiting("Preparing playback…");UpdateControls();clock.Restart();
+  playing=run;index=-1;offset=sec*Movie.FPS;position=target;bar.Value=target;
+  surface.Fit();surface.SetFrame(null);surface.Waiting("Preparing "+preset.Text+" at "+Stamp(target)+"…");UpdateControls();clock.Restart();
  }
  async void Start(){
   if(Busy||length<1||MessageBox.Show(this,"Play this trusted recording? A temporary copy of the installed game needs about 10 GB of free disk space. A window may flash during loading. The player shows silent rendered frames.","Prepare demo",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
@@ -209,10 +210,15 @@ sealed class Studio:UserControl {
  void TickPlayer(){
   if(closing||session==null)return;
   note.Text=string.IsNullOrEmpty(session.Message)?clip.Status:session.Message;
-  if(!surface.HasFrame)surface.Waiting(note.Text);
+  if(!surface.HasFrame && clip.Ready==0)surface.Waiting(note.Text);
   double elapsed=clock.Elapsed.TotalSeconds;clock.Restart();
   if(clip.Ready==0){if(clip.Ended){playing=false;UpdateControls();}return;}
-  if(index<0){ShowFrame(0);return;}
+  if(index<0){
+   int desired=Math.Max(0,(int)position-offset);
+   if(clip.Ready<=desired&&!clip.Ended){surface.Waiting("Loading camera at "+Stamp((int)position)+"…");return;}
+   int first=Math.Min(clip.Ready-1,desired);
+   position=offset+first;ShowFrame(first);clock.Restart();return;
+  }
   if(dragging||!playing)return;
   if(rate.SelectedIndex<0)return;
   int last=offset+clip.Ready-1;

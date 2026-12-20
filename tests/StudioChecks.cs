@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.IO;
 using System.Windows.Forms;
@@ -11,6 +11,17 @@ class StudioChecks{
   if(CaptureEngine.Camera(original,0,10,0,0)!=original)throw new Exception("Original camera changed");
   if(CaptureEngine.Camera(original,1,10.3m,9,0)!="\tdist 10.3")throw new Exception("Distance was not applied");
   if(!CaptureEngine.Camera("\tPYR  0.1,  0,  0",3,12,0,90).Contains("1.570796"))throw new Exception("Rotation");
+  var a=new Movie{DirectoryPath="frames"};var b=new Movie{DirectoryPath="frames"};
+  if(a.Frame(0)==b.Frame(0)||a.Frame(1)==a.Frame(0))throw new Exception("Camera reload reused frame keys");
+  var folder=Directory.CreateDirectory(Path.Combine("work",Guid.NewGuid().ToString("N"))).FullName;
+  var source=Path.Combine(folder,"fixture.demo");
+  var copy=Path.Combine(folder,"copy.demo");
+  string sample="relativeCameraViews\n{\n\tTime 7.5\n\tPYR  0.1,  0,  0\n\tdist 24.366533\n}\nOther\n{\n\tdist 78\n}\n";
+  File.WriteAllText(source,sample);
+  CaptureEngine.MakeDemo(source,copy,3,5.5m,8m,120m);
+  string view=File.ReadAllText(copy);
+  if(File.ReadAllText(source)!=sample || !view.Contains("dist 5.5") || !view.Contains("2.094395") || !view.Contains("dist 78") || !view.Contains("Time 7.5"))throw new Exception("Camera copy regression");
+  Console.WriteLine("Independent frames and isolated camera changes passed");
   var store=new LogStore(Path.GetFullPath(Path.Combine("work",Guid.NewGuid().ToString("N"))));
   store.Save("Test Hero","Test only",new[]{"Hi"});
   var dir=store.PhotoFolder("Test Hero");

@@ -27,24 +27,33 @@ internal sealed class Movie {
     public static int Target(int now,double delta,double rate,int last){
         return Math.Max(0,Math.Min(last,now+(int)Math.Floor(delta*rate*FPS)));
     }
-    public string Frame(int index){return Path.Combine(DirectoryPath,"Studio_"+index.ToString("D5",CultureInfo.InvariantCulture)+".jpg");}
-    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int w,int height,uint flags);
+    internal readonly string Shot="View"+Guid.NewGuid().ToString("N").Substring(0,10);
+    public string Frame(int index){return Path.Combine(DirectoryPath,Shot+"_"+index.ToString("D5",CultureInfo.InvariantCulture)+".jpg");}
+    [StructLayout(LayoutKind.Sequential)]struct Rect{public int Left,Top,Right,Bottom;}
+    [DllImport("user32.dll")]static extern bool GetWindowRect(IntPtr h,out Rect rect);
+    [DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr h,out int id);
+    [DllImport("user32.dll")]static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int w,int height,uint flags);
+    [DllImport("user32.dll")]static extern int GetSystemMetrics(int index);
+    static void KeepOffscreen(Process game){
+        if(game.HasExited)return;
+        game.Refresh();
+        IntPtr h=game.MainWindowHandle;
+        Rect r;int pid;
+        if(h==IntPtr.Zero||GetWindowThreadProcessId(h,out pid)==0||pid!=game.Id||!GetWindowRect(h,out r))return;
+        int left=GetSystemMetrics(76);
+        if(r.Right>left)SetWindowPos(h,new IntPtr(1),left-Math.Max(4096,r.Right-r.Left+64),0,0,0,0x4011);
+    }
     internal void Produce(string root,CancellationToken token){
         DirectoryPath=Path.Combine(root,"screenshots");
-        string args="-demo_movie_save Studio -demo_playbackRange "+First+" "+Duration+" -demo_playback_fps "+FPS+" -maxInactiveFps 60 -windowed";
-        var launch=new ProcessStartInfo(Path.Combine(root,"GameClient.exe"),args){WorkingDirectory=root,UseShellExecute=false};
+        string args="-demo_movie_save "+Shot+" -demo_playbackRange "+First+" "+Duration+" -demo_playback_fps "+FPS+" -maxInactiveFps 60 -windowed";
+        var launch=new ProcessStartInfo(Path.Combine(root,"GameClient.exe"),args){WorkingDirectory=root,UseShellExecute=false,WindowStyle=ProcessWindowStyle.Hidden};
         using(var game=Process.Start(launch)){
-            int oldest=0;var stall=Stopwatch.StartNew();bool behind=false;
+            int oldest=0;var stall=Stopwatch.StartNew();
             try{
                 while(true){
                     token.ThrowIfCancellationRequested();
                     bool exited=game.HasExited;
-                    if(!behind&&!exited){
-                        game.Refresh();var h=game.MainWindowHandle;
-                        if(h!=IntPtr.Zero&&game.MainWindowTitle.StartsWith("Champions Online",StringComparison.OrdinalIgnoreCase)){
-                            behind=SetWindowPos(h,new IntPtr(1),-12000,-12000,0,0,0x4011);
-                        }
-                    }
+                    if(!exited)KeepOffscreen(game);
                     int before=Ready;
                     while(Ready<((Duration-First)*FPS)){
                         string path=Frame(Ready);
@@ -108,14 +117,19 @@ internal sealed class Session : IDisposable {
     }
     public void Run(){
         CaptureEngine.Stage(s=>Message=s,closing.Token,Path.GetTempPath(),folder=>{
-            string dest=Path.Combine(folder,"demos","Studio.demo");
+            Job previous=null;
             while(!closing.IsCancellationRequested){
                 change.WaitOne();
                 if(closing.IsCancellationRequested)break;
                 Job job=Current;
+                if(job==previous)continue;
                 try{
-                    foreach(var name in Directory.GetFiles(Path.Combine(folder,"screenshots"),"Studio_*.jpg"))File.Delete(name);
-                    if(File.Exists(dest))File.Delete(dest);
+                    if(previous!=null){
+                        foreach(var name in Directory.GetFiles(Path.Combine(folder,"screenshots"),previous.Clip.Shot+"_*.jpg"))File.Delete(name);
+                        File.Delete(Path.Combine(folder,"demos",previous.Clip.Shot+".demo"));
+                    }
+                    previous=job;
+                    string dest=Path.Combine(folder,"demos",job.Clip.Shot+".demo");
                     job.Cancel.Token.ThrowIfCancellationRequested();
                     job.Clip.Status="Preparing camera…";
                     CaptureEngine.MakeDemo(FileGuard.DemoSource(job.Source),dest,job.Mode,job.Distance,job.Pitch,job.Yaw);
