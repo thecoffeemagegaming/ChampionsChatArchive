@@ -4,6 +4,9 @@ using System.IO;
 using System.Windows.Forms;
 class StudioChecks{
  public static void Run(){
+  var fit=ReplaySurface.BoundsFor(new System.Drawing.Size(800,600),new System.Drawing.Size(1920,1080),1,0,0);
+  if(fit.Width!=800||fit.Height!=450||fit.Y!=75)throw new Exception("Fit must preserve aspect");
+  if(Movie.Target(120,1,2,180)!=144||Movie.Target(120,-10,1,180)!=0)throw new Exception("Playback position");
   string original="\tdist 24.366533";
   if(CaptureEngine.Camera(original,0,10,0,0)!=original)throw new Exception("Original camera changed");
   if(CaptureEngine.Camera(original,1,10.3m,9,0)!="\tdist 10.3")throw new Exception("Distance was not applied");
@@ -14,7 +17,7 @@ class StudioChecks{
   if(Path.GetFileName(dir)!="Screenshots" || store.List().Length!=1)throw new Exception("Gallery layout");
   using(var studio=new Studio(store,"",delegate{},delegate(string path){})){
     studio.Sync(store,"","Test Hero");
-    if(!studio.Controls.Cast<Control>().Any(c=>c.Text=="Play demo"))throw new Exception("Replay button");
+    if(!studio.Controls.Cast<Control>().Any(c=>c.Text=="Play"))throw new Exception("Replay button");
   }
   Console.WriteLine("Camera calculations, studio controls and gallery separation passed");
  }

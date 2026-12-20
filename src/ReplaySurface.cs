@@ -1,54 +1,53 @@
 ﻿using System;
-using System.Diagnostics;
 using System.Drawing;
-using System.Runtime.InteropServices;
+using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
-// Only host the window of the isolated replay process created by CaptureEngine.
-sealed class ReplaySurface : Panel {
-    [DllImport("user32.dll")] static extern IntPtr SetParent(IntPtr child,IntPtr parent);
-    [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr child);
-    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h,int index);
-    [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h,int index,int style);
-    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int width,int height,int flags);
-    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out int pid);
-    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h,uint message,IntPtr w,IntPtr l);
-    [StructLayout(LayoutKind.Sequential)] struct Rect {public int left,top,right,bottom;}
-    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h,out Rect r);
-    readonly Timer watch=new Timer{Interval=1250};
-    public ReplaySurface(){watch.Tick+=delegate{Fit();};}
-    protected override void Dispose(bool disposing){if(disposing)watch.Dispose();base.Dispose(disposing);}
-    IntPtr child;
-    int processId;
-    bool Owned(){
-        int id;
-        return child!=IntPtr.Zero && GetWindowThreadProcessId(child,out id)!=0 && id==processId;
+// Keep the viewport independent from both the renderer and transport.
+sealed class ReplaySurface : Control {
+    Bitmap frame;
+    string waiting="";
+    internal void Waiting(string text){if(waiting!=text){waiting=text;if(!HasFrame)Invalidate();}}
+    internal Action Expand;
+    protected override void OnDoubleClick(EventArgs e){if(HasFrame && Expand!=null)Expand();}
+    float zoom=1;
+    float dx,dy;
+    Point drag;
+    public bool HasFrame{get{return frame!=null;}}
+    public ReplaySurface(){
+        DoubleBuffered=true;ResizeRedraw=true;BackColor=Color.Black;
+        Cursor=Cursors.Hand;TabStop=true;
     }
-    public bool Attach(IntPtr window,int id){
-        int actual;
-        if(window==IntPtr.Zero || GetWindowThreadProcessId(window,out actual)==0 || actual!=id)return false;
-        if(child==window && Owned() && GetParent(window)==Handle)return true;
-        Visible=true;BringToFront();
-        int style=GetWindowLong(window,-16);
-        SetWindowLong(window,-16,(style & ~unchecked((int)0x80CF0000))|0x40000000);
-        SetParent(window,Handle);
-        if(GetParent(window)!=Handle){SetWindowLong(window,-16,style);Visible=false;return false;}
-        child=window;processId=id;Fit();watch.Start();return true;
+    public void SetFrame(Bitmap next){var old=frame;frame=next;if(old!=null)old.Dispose();Invalidate();}
+    protected override void Dispose(bool disposing){if(disposing&&frame!=null)frame.Dispose();base.Dispose(disposing);}
+    internal void Fit(){zoom=1;dx=dy=0;Invalidate();}
+    internal void Zoom(float step){zoom=Math.Max(1,Math.Min(4,zoom+step));if(zoom==1)Fit();Invalidate();}
+    protected override void OnMouseWheel(MouseEventArgs e){Zoom(e.Delta>0?.2f:-.2f);}
+
+    protected override void OnMouseDown(MouseEventArgs e){drag=e.Location;Focus();}
+    protected override void OnMouseMove(MouseEventArgs e){
+        if(e.Button!=MouseButtons.Left||zoom<=1)return;
+        dx+=e.X-drag.X;dy+=e.Y-drag.Y;drag=e.Location;Invalidate();
     }
-    void Fit(){
-        if(!Owned()||GetParent(child)!=Handle||Width<100||Height<100)return;
-        int style=GetWindowLong(child,-16);
-        int desired=(style & ~unchecked((int)0x80CF0000))|0x40000000;
-        Rect rect;
-        if(style==desired && GetWindowRect(child,out rect) && Math.Abs(rect.right-rect.left-Width)<3 && Math.Abs(rect.bottom-rect.top-Height)<3)return;
-        if(style!=desired)SetWindowLong(child,-16,desired);
-        SetWindowPos(child,IntPtr.Zero,0,0,ClientSize.Width,ClientSize.Height,0x4064);
+    internal static Rectangle BoundsFor(Size viewport,Size source,float zoom,float x,float y){
+        double scale=Math.Min((double)viewport.Width/source.Width,(double)viewport.Height/source.Height)*zoom;
+        int w=(int)Math.Round(source.Width*scale),h=(int)Math.Round(source.Height*scale);
+        int mx=Math.Max(0,(w-viewport.Width)/2),my=Math.Max(0,(h-viewport.Height)/2);
+        return new Rectangle((viewport.Width-w)/2+Math.Max(-mx,Math.Min(mx,(int)x)),(viewport.Height-h)/2+Math.Max(-my,Math.Min(my,(int)y)),w,h);
     }
-    protected override void OnResize(EventArgs e){base.OnResize(e);Fit();}
-    public static void CloseOwned(IntPtr h,int id){
-        int actual;
-        if(h!=IntPtr.Zero && GetWindowThreadProcessId(h,out actual)!=0 && actual==id)
-            PostMessage(h,0x10,IntPtr.Zero,IntPtr.Zero);
+    protected override void OnPaint(PaintEventArgs e){
+        e.Graphics.Clear(Color.Black);
+        if(frame==null){
+            Art.Crest(e.Graphics,Width/2-40,Height/2-84,1.55f);
+            TextRenderer.DrawText(e.Graphics,waiting,Font,new Rectangle(25,Height/2+16,Math.Max(1,Width-50),76),Color.LightSteelBlue,TextFormatFlags.HorizontalCenter|TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix);
+            return;
+        }
+        e.Graphics.InterpolationMode=InterpolationMode.HighQualityBilinear;
+        e.Graphics.DrawImage(frame,BoundsFor(ClientSize,frame.Size,zoom,dx,dy));
     }
-    public void ResetSurface(){watch.Stop();child=IntPtr.Zero;processId=0;Visible=false;}
+    public void SaveImage(string path){
+        if(frame==null)throw new InvalidOperationException("Wait for a frame first.");
+        using(var file=new System.IO.FileStream(path,System.IO.FileMode.CreateNew,System.IO.FileAccess.Write,System.IO.FileShare.None))
+            frame.Save(file,System.Drawing.Imaging.ImageFormat.Jpeg);
+    }
 }

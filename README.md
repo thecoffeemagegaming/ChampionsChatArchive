@@ -8,7 +8,7 @@ A Windows desktop viewer for Champions Online conversations. Read a finished dem
 
 ### Demo player and character gallery
 
-Open Demo player from the dashboard or chat editor. Choose a trusted local recording in the default Steam demos folder. Play demo hosts a temporary copy of the installed game client inside the app. Render frames generates a short set of stills. Both operations need about 10 GB free on the temporary drive. Run them only when the game is not being patched. A brief separate window may appear before playback attaches. Playback depends on the installed game build and graphics drivers.
+Open Demo player from the dashboard or chat editor. Choose a trusted local recording in the default Steam demos folder. Play renders a silent sequence of JPEGs with a temporary copy of the game client. A rolling buffer supports seeking and playback rates from 0.25× to 4×. Double-click for a picture-only view. Rendering needs about 10 GB free on the temporary drive. Run them only when the game is not being patched. A game window may briefly appear on startup. Playback depends on the installed game build and graphics drivers.
 
 Read demo chat opens the selected recording in the editor. Back to chats preserves the previous preview. Camera controls apply on the next run. Saved JPEGs go into each character's Screenshots subfolder. No recordings, game assets or saved images are included in the package.
 

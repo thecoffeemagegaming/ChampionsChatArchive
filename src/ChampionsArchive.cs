@@ -341,7 +341,7 @@ partial class Library:Form{
   BuildDashboard();ResetFilters();RefreshFiles();
   info.Text="Game files are read-only. Ctrl+V to paste chat. Only visible messages are exported.";
   MinimumSize=new Size(1168,772);
-  Shown+=delegate{int available=Screen.FromControl(this).WorkingArea.Height;Height=Math.Max(Height,Math.Min(925,available-48));CenterToScreen();if(!StartStorage()){Close();return;}var args=Environment.GetCommandLineArgs();if(args.Length==2){if(args[1]=="--paste")PasteWindow();else OpenFile(args[1]);}else ShowBoard(true);};
+  Shown+=delegate{int available=Screen.FromControl(this).WorkingArea.Height;Height=Math.Max(Height,Math.Min(925,available-48));CenterToScreen();if(!StartStorage()){Close();return;}var args=Environment.GetCommandLineArgs();if(args.Length==2){if(args[1]=="--paste")PasteWindow();else if(args[1]=="--player"){ShowBoard(true);OpenStudio();}else OpenFile(args[1]);}else ShowBoard(true);};
  }
  void RefreshFiles(){
   filling=true;

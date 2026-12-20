@@ -4,43 +4,65 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
-using System.Threading;
 using System.Threading.Tasks;
 using System.Diagnostics;
-using Microsoft.Win32;
 
 sealed class Studio:UserControl {
  readonly Color ink=Color.FromArgb(10,18,33),navy=Color.FromArgb(16,29,50),card=Color.FromArgb(32,48,73),gold=Color.FromArgb(255,198,72),mint=Color.FromArgb(108,228,206),muted=Color.FromArgb(179,199,223);
- LogStore store;
  readonly ReplaySurface surface=new ReplaySurface();
- Button play;
- Panel backdrop;
- internal bool Busy {get{return stop!=null;}}
- internal void StopPlayback(){if(stop!=null)stop.Cancel();}
+ readonly ComboBox person=new ComboBox(),demos=new ComboBox(),preset=new ComboBox(),rate=new ComboBox();
+ readonly NumericUpDown distance=new NumericUpDown(),pitch=new NumericUpDown(),turn=new NumericUpDown();
+ readonly TextBox title=new TextBox();
+ readonly TrackBar bar=new TrackBar();
+ readonly Timer tick=new Timer{Interval=28};
+ readonly Stopwatch clock=new Stopwatch();
+ readonly List<string> files=new List<string>();
+ readonly double[] rates={.25,.5,1,1.5,2,4};
+ readonly List<Control> locked=new List<Control>();
+ LogStore store;
+ Label note,count,caption;
+ Button play,halt,apply,save,rewind,forward;
+ Session session;
+ Movie clip;
+ bool playing,dragging,wasPlaying,changing,closing;
+ int length,index=-1,offset;
+ double position;
+ string[] photos;
+ string Selected{get{return demos.SelectedIndex<0?"":files[demos.SelectedIndex];}}
+ internal bool Busy{get{return session!=null;}}
+ internal void StopPlayback(){if(session!=null){closing=true;playing=false;tick.Stop();session.Close();note.Text="Closing renderer and clearing temporary files…";halt.Enabled=play.Enabled=apply.Enabled=false;}}
  internal void Sync(LogStore logs,string current,string character){
   store=logs;
-  string previous=demos.Text;
-  demos.Items.Clear();person.Items.Clear();
-  if(Directory.Exists(Demo.Folder))foreach(var file in new DirectoryInfo(Demo.Folder).GetFiles("*.demo").OrderByDescending(x=>x.LastWriteTime))demos.Items.Add(file.Name);
-  int selected=demos.Items.IndexOf(Path.GetFileName(current??""));
-  if(selected<0)selected=demos.Items.IndexOf(previous);
-  if(demos.Items.Count>0)demos.SelectedIndex=Math.Max(0,selected);
-  person.Items.AddRange(store.Characters());
-  if(!string.IsNullOrWhiteSpace(character))person.Text=character;
-  play.Enabled=render.Enabled=demos.Items.Count>0;
-  if(demos.Items.Count==0)note.Text="No recordings found. Use /demo_record Name and /demo_record_stop in game, then click Refresh.";
+  string previous=Selected;
+  changing=true;
+  try{
+   demos.Items.Clear();files.Clear();person.Items.Clear();
+   if(Directory.Exists(Demo.Folder))files.AddRange(new DirectoryInfo(Demo.Folder).GetFiles("*.demo").OrderByDescending(x=>x.LastWriteTime).Select(x=>x.FullName));
+   string desired=Path.GetExtension(current??"").Equals(".demo",StringComparison.OrdinalIgnoreCase)?current:previous;
+   if(!string.IsNullOrEmpty(desired)&&File.Exists(desired)&&!files.Contains(desired))files.Insert(0,desired);
+   foreach(string f in files)demos.Items.Add(Path.GetFileName(f));
+   if(files.Count>0)demos.SelectedIndex=Math.Max(0,files.IndexOf(desired));
+   person.Items.AddRange(store.Characters());if(!string.IsNullOrWhiteSpace(character))person.Text=character;
+  }finally{changing=false;}
+  SelectFile();
  }
- readonly PictureBox image=new PictureBox();
- readonly ComboBox person=new ComboBox(),demos=new ComboBox(),preset=new ComboBox();
- readonly NumericUpDown distance=new NumericUpDown(),pitch=new NumericUpDown(),turn=new NumericUpDown(),start=new NumericUpDown();
- readonly TextBox title=new TextBox();
- readonly List<byte[]> frames=new List<byte[]>();
- readonly List<string> captions=new List<string>();
- Label note,caption,count;
- Button render,save,prev,next;
- int index;
- CancellationTokenSource stop;
- readonly List<Control> camera=new List<Control>();
+ void SelectFile(){
+  if(changing||Busy)return;
+  photos=null;surface.SetFrame(null);surface.Fit();index=-1;position=0;length=0;
+  try{
+   if(Selected=="")throw new IOException("Browse to a completed .demo file to begin.");
+   length=Movie.Length(Selected);
+   note.Text="Ready. Click Play to prepare the scene. Scroll over the picture to zoom and drag to pan.";
+   title.Text=Path.GetFileNameWithoutExtension(Selected);
+  }catch(Exception ex){note.Text=ex.Message;}
+  surface.Waiting(length>0?Path.GetFileName(Selected)+"\nPress Play to load the recording.":note.Text);
+  bar.Maximum=Math.Max(1,length*Movie.FPS-1);bar.Value=0;UpdateControls();
+ }
+ void Browse(){
+  using(var d=new OpenFileDialog{Filter="Champions Online demo|*.demo",InitialDirectory=Demo.Folder}){
+   if(d.ShowDialog(this)==DialogResult.OK)Sync(store,d.FileName,person.Text);
+  }
+ }
  const AnchorStyles bottom=AnchorStyles.Left|AnchorStyles.Bottom;
  const AnchorStyles right=AnchorStyles.Top|AnchorStyles.Right;
  T Add<T>(T c,string text,int x,int y,int w,int h) where T:Control{
@@ -73,112 +95,169 @@ sealed class Studio:UserControl {
   using(var pen=new Pen(card))e.Graphics.DrawLine(pen,0,77,ClientSize.Width,77);
   Art.Crest(e.Graphics,21,10,1.1f);
  }
+
  public Studio(LogStore logs,string current,Action back,Action<string> readChat){
-  store=logs;Font=new Font("Segoe UI",10);
-  BackColor=ink;ForeColor=Color.WhiteSmoke;
+  store=logs;Font=new Font("Segoe UI",10);BackColor=ink;ForeColor=Color.WhiteSmoke;
   DoubleBuffered=true;ResizeRedraw=true;ClientSize=new Size(1152,732);
   LabelAt("Demo player",94,11,338,36,ForeColor,19,true);
-  LabelAt("CHAMPION COMPANION   /   STUDIO",96,47,410,21,mint,9,true);
-  var backButton=Btn("Back to chats",465,20,159,back);backButton.Anchor=right;
-  var chatButton=Btn("Read demo chat",637,20,151,()=>{if(demos.SelectedIndex>=0)readChat(Path.Combine(Demo.Folder,demos.Text));});chatButton.Anchor=right;
-  var photos=Btn("Import photo",800,20,148,Import);photos.Anchor=right;
-  Btn("My gallery",961,20,165,Gallery);
-  Add(image,"",22,98,762,466);image.BackColor=Color.Black;image.SizeMode=PictureBoxSizeMode.Zoom;image.Anchor=AnchorStyles.Left|AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Right;
-  surface.Bounds=image.Bounds;surface.Visible=false;surface.BackColor=Color.Black;surface.Anchor=image.Anchor;Controls.Add(surface);
-  caption=LabelAt("No photo selected",23,581,490,30,ForeColor,12,true);caption.Anchor=bottom|AnchorStyles.Right;
-  count=LabelAt("",24,613,510,25,mint,10,false);count.Anchor=bottom|AnchorStyles.Right;
-  prev=Btn("Previous",562,586,105,()=>Display(index-1));next=Btn("Next",678,586,106,()=>Display(index+1));
-  prev.Anchor=next.Anchor=AnchorStyles.Right|AnchorStyles.Bottom;
-  note=LabelAt("",24,657,750,63,muted,10,false);note.Anchor=bottom|AnchorStyles.Right;
-  FieldLabel("RECORDING",96);Combo(demos,120,false);
-  var refresh=Btn("Refresh",1033,87,93,()=>Sync(store,demos.Text,person.Text));refresh.Height=27;refresh.BringToFront();
-  if(Directory.Exists(Demo.Folder))foreach(var f in new DirectoryInfo(Demo.Folder).GetFiles("*.demo").OrderByDescending(f=>f.LastWriteTime))demos.Items.Add(f.Name);
-  if(demos.Items.Count>0)demos.SelectedIndex=Math.Max(0,demos.Items.IndexOf(Path.GetFileName(current??"")));
+  LabelAt("CHAMPION COMPANION   /   STUDIO",96,47,350,21,mint,9,true);
+  var b=Btn("Back to chats",465,20,159,back);b.Anchor=right;locked.Add(b);
+  b=Btn("Read demo chat",637,20,151,()=>{if(Selected!="")readChat(Selected);});b.Anchor=right;locked.Add(b);
+  b=Btn("Import photo",800,20,148,Import);b.Anchor=right;locked.Add(b);
+  locked.Add(Btn("My gallery",961,20,165,Gallery));
+  surface.Expand=Expand;
+  Add(surface,"",22,95,762,431);surface.BackColor=Color.Black;surface.Anchor=AnchorStyles.Left|AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Right;
+  caption=LabelAt("",22,539,482,28,ForeColor,11,true);caption.Anchor=bottom|AnchorStyles.Right;
+  count=LabelAt("",507,539,275,28,mint,10,true);count.Anchor=AnchorStyles.Right|AnchorStyles.Bottom;count.TextAlign=ContentAlignment.TopRight;
+  Add(bar,"",18,566,774,32);bar.Anchor=surface.Anchor&~AnchorStyles.Top;bar.AutoSize=false;bar.Height=31;bar.TickStyle=TickStyle.None;bar.BackColor=ink;
+  bar.MouseDown+=delegate{dragging=true;wasPlaying=playing;playing=false;};
+  bar.Scroll+=delegate{if(dragging)count.Text=Stamp(bar.Value)+"  /  "+Stamp(bar.Maximum+1);else Seek(bar.Value);};
+  bar.MouseUp+=delegate{dragging=false;playing=wasPlaying;Seek(bar.Value);};
+  play=Btn("Play",22,608,104,Toggle);play.BackColor=gold;play.ForeColor=ink;
+  rewind=Btn("−10 s",134,608,78,()=>Step(-1));forward=Btn("+10 s",220,608,78,()=>Step(1));
+  halt=Btn("Stop",306,608,80,StopPlayback);
+  foreach(var x in new[]{play,rewind,forward,halt})x.Anchor=bottom;
+  Add(rate,"",397,612,103,30);rate.DropDownStyle=ComboBoxStyle.DropDownList;rate.FlatStyle=FlatStyle.Flat;rate.Anchor=bottom;
+  rate.Items.AddRange(new[]{"0.25×","0.5×","1×","1.5×","2×","4×"});rate.SelectedIndex=2;
+  var fullView=Btn("Expand",507,608,76,()=>{if(surface.HasFrame)Expand();else note.Text="Play a recording or load a photo to expand the picture.";});fullView.Anchor=AnchorStyles.Right|AnchorStyles.Bottom;
+  foreach(var x in new[]{Btn("−",590,608,52,()=>surface.Zoom(-.25f)),Btn("Fit",650,608,74,surface.Fit),Btn("+",732,608,52,()=>surface.Zoom(.25f))})x.Anchor=AnchorStyles.Right|AnchorStyles.Bottom;
+  note=LabelAt("",23,660,760,65,muted,10,false);note.Anchor=bottom|AnchorStyles.Right;
+  FieldLabel("RECORDING",96);Combo(demos,121,false);locked.Add(demos);
+  demos.SelectedIndexChanged+=delegate{SelectFile();};
+  b=Btn("Browse",951,87,82,Browse);b.Height=27;locked.Add(b);
+  b=Btn("Refresh",1039,87,87,()=>Sync(store,Selected,person.Text));b.Height=27;locked.Add(b);
   FieldLabel("CAMERA PRESET",166);Combo(preset,189,false);
   preset.Items.AddRange(new[]{"Original recording","Full body","Close-up","Custom camera"});
   FieldLabel("DISTANCE          PITCH °          ROTATE °",238);
   Number(distance,830,263,93,2,100,1);Number(pitch,932,263,88,-70,70,0);Number(turn,1029,263,97,-180,180,0);
-  FieldLabel("START TIME  /  SECONDS",311);Number(start,830,334,296,0,86400,0);
-  camera.AddRange(new Control[]{distance,pitch,turn});
   preset.SelectedIndexChanged+=delegate{
-   int mode=preset.SelectedIndex;
-   if(mode==1||mode==2){distance.Value=mode==1?10.3m:4.7m;pitch.Value=mode==1?9:3;turn.Value=0;}
-   foreach(var c in camera)c.Enabled=mode==3;
-  };preset.SelectedIndex=0;
-  play=Btn("Play demo",830,379,140,()=>Run(true));play.BackColor=gold;play.ForeColor=ink;
-  render=Btn("Render frames",980,379,146,()=>Run(false));render.BackColor=Color.FromArgb(27,100,126);render.Enabled=demos.Items.Count>0;
-  LabelAt("Isolated client   /   Allow 10 GB free",830,426,300,24,muted,9,false).Anchor=right;
-  FieldLabel("SAVE UNDER CHARACTER",464);Combo(person,488,true);person.MaxLength=60;
-  try{person.Items.AddRange(store.Characters());}catch(Exception e){note.Text=e.Message;}
-  FieldLabel("PHOTO TITLE",536);Add(title,"",830,560,296,28);title.Anchor=right;title.MaxLength=90;
-  save=Btn("Save to gallery",830,608,296,SavePhoto);save.BackColor=gold;save.ForeColor=ink;
-  Btn("Open character folder",830,661,296,()=>Process.Start("explorer.exe","\""+Folder()+"\""));
-  Disposed+=delegate{if(image.Image!=null)image.Image.Dispose();};
-  Display(0);
-  caption.Text="Select a recording to begin";
-  note.Text="Play a trusted demo here or render stills for a character. Playback uses a temporary game copy.";
-  backdrop=new Panel{Bounds=image.Bounds,Anchor=image.Anchor,BackColor=navy};
-  backdrop.Paint+=delegate(object sender,PaintEventArgs e){Art.Crest(e.Graphics,backdrop.Width/2-55,backdrop.Height/2-100,2.1f);
-   TextRenderer.DrawText(e.Graphics,"Choose a recording, then Play demo or Render frames.",Font,new Rectangle(10,backdrop.Height/2+30,backdrop.Width-20,48),mint,TextFormatFlags.HorizontalCenter|TextFormatFlags.WordBreak);};
-  Controls.Add(backdrop);backdrop.BringToFront();surface.BringToFront();
+   int m=preset.SelectedIndex;
+   if(m==1||m==2){distance.Value=m==1?10.3m:4.7m;pitch.Value=m==1?9:3;turn.Value=0;}
+   distance.Enabled=pitch.Enabled=turn.Enabled=m==3;
+  };
+  distance.Value=10;pitch.Value=9;preset.SelectedIndex=0;
+  apply=Btn("Apply camera",830,315,296,()=>{if(!Busy)Start();else Request((int)position,playing);});apply.BackColor=Color.FromArgb(27,100,126);
+  LabelAt("Apply reloads the scene. Scroll to zoom. Drag to pan. Double-click for a picture-only view.",830,365,295,76,muted,10,false).Anchor=right;
+  FieldLabel("SAVE UNDER CHARACTER",447);Combo(person,473,true);person.MaxLength=60;
+  FieldLabel("PHOTO TITLE",523);Add(title,"",830,549,296,28);title.Anchor=right;title.MaxLength=90;
+  save=Btn("Save frame to gallery",830,600,296,SavePhoto);save.BackColor=gold;save.ForeColor=ink;
+  Btn("Open character folder",830,657,296,()=>Process.Start("explorer.exe","\""+store.PhotoFolder(person.Text)+"\""));
+  tick.Tick+=delegate{TickPlayer();};
+  Disposed+=delegate{tick.Dispose();};
+  Sync(store,current,"");
  }
- void LoadFiles(string[] files){
-  frames.Clear();captions.Clear();
-  foreach(var f in files){frames.Add(File.ReadAllBytes(f));captions.Add(Path.GetFileNameWithoutExtension(f));}
-  Display(0);
+ static string Stamp(int frame){return TimeSpan.FromSeconds(frame/Movie.FPS).ToString(@"hh\:mm\:ss");}
+ void UpdateControls(){
+  bool gallery=photos!=null;
+  play.Enabled=!gallery&&length>0&&!closing;play.Text=playing?"Pause":"Play";
+  halt.Enabled=Busy&&!closing;apply.Enabled=!gallery&&length>0&&!closing;
+  rewind.Enabled=forward.Enabled=gallery?photos.Length>1:length>0;
+  rewind.Text=gallery?"Prev":"−10 s";forward.Text=gallery?"Next":"+10 s";
+  bar.Enabled=gallery||length>0;rate.Enabled=!gallery;
+  save.Enabled=surface.HasFrame;
+  foreach(var c in locked)c.Enabled=!Busy;
+  caption.Text=gallery?Path.GetFileName(photos[bar.Value]):Path.GetFileName(Selected);
+  count.Text=gallery?(bar.Value+1)+" / "+photos.Length:Stamp(bar.Value)+"  /  "+Stamp(length*Movie.FPS);
  }
- void Display(int i){
-  if(image.Image!=null){image.Image.Dispose();image.Image=null;}
-  if(backdrop!=null)backdrop.Visible=frames.Count==0;
-  save.Enabled=frames.Count>0;prev.Enabled=next.Enabled=frames.Count>1;
-  if(frames.Count==0){caption.Text="No photographs yet";count.Text="";title.Clear();return;}
-  index=(i+frames.Count)%frames.Count;
-  using(var ms=new MemoryStream(frames[index]))using(var im=Image.FromStream(ms))image.Image=new Bitmap(im);
-  caption.Text=captions[index];title.Text=caption.Text;
-  count.Text=String.Format("{0} / {1}     •     {2} × {3}",index+1,frames.Count,image.Image.Width,image.Image.Height);
+ bool expanded;
+ void Expand(){
+  expanded=!expanded;surface.BringToFront();surface.Focus();surface.Fit();
+  if(expanded){surface.Dock=DockStyle.Fill;}
+  else{surface.Dock=DockStyle.None;surface.Bounds=new Rectangle(22,95,ClientSize.Width-390,ClientSize.Height-301);surface.Anchor=AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Bottom;}
+ }
+ protected override bool ProcessCmdKey(ref Message msg,Keys key){
+  if(expanded||surface.Focused){
+   if(key==Keys.Escape&&expanded){Expand();return true;}
+   if(key==Keys.Space&&play.Enabled){Toggle();return true;}
+   if(key==Keys.Left||key==Keys.Right){Step(key==Keys.Left?-1:1);return true;}
+   if(key==Keys.Home){Seek(0);return true;}
+  }
+  return base.ProcessCmdKey(ref msg,key);
+ }
+ void Toggle(){
+  if(!Busy){Start();return;}
+  if(clip.Ended&&clip.Ready==0){Request((int)position,true);return;}
+  if(!playing&&clip.Ended&&clip.Ready>0&&index==clip.Ready-1){Seek(0);}
+  playing=!playing;clock.Restart();UpdateControls();
+ }
+ void Step(int dir){
+  Seek(photos!=null?bar.Value+dir:bar.Value+dir*Movie.FPS*10);
+ }
+ void Seek(int target){
+  target=Math.Max(0,Math.Min(target,bar.Maximum));
+  if(photos!=null){ShowPhoto(target);return;}
+  if(!Busy){bar.Value=target;position=target;surface.SetFrame(null);surface.Waiting("Press Play to load at "+Stamp(target));UpdateControls();return;}
+  int local=target-clip.First*Movie.FPS;
+  if(local>=clip.Requested && local<clip.Ready){position=target;ShowFrame(local);clock.Restart();}
+  else Request(target,playing);
+ }
+ void Request(int target,bool run){
+  int sec=Math.Min(length-1,target/Movie.FPS);
+  clip=new Movie{First=sec,Duration=length};
+  session.Request(new Session.Job{Source=Selected,Mode=preset.SelectedIndex,Distance=distance.Value,Pitch=pitch.Value,Yaw=turn.Value,Clip=clip});
+  playing=run;index=-1;offset=sec*Movie.FPS;position=offset;bar.Value=offset;
+  surface.Fit();surface.SetFrame(null);surface.Waiting("Preparing playback…");UpdateControls();clock.Restart();
+ }
+ async void Start(){
+  if(Busy||length<1||MessageBox.Show(this,"Play this trusted recording? A temporary copy of the installed game needs about 10 GB of free disk space. A window may flash during loading. The player shows silent rendered frames.","Prepare demo",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
+  session=new Session();Request(bar.Value,true);tick.Start();
+  try{await Task.Run(()=>session.Run());note.Text="Player stopped. Temporary files cleared.";}
+  catch(OperationCanceledException){note.Text="Player stopped.";}
+  catch(Exception ex){note.Text=ex.Message;}
+  finally{tick.Stop();if(!surface.HasFrame)surface.Waiting(note.Text);session.Dispose();session=null;closing=false;playing=false;UpdateControls();}
+ }
+ void TickPlayer(){
+  if(closing||session==null)return;
+  note.Text=string.IsNullOrEmpty(session.Message)?clip.Status:session.Message;
+  if(!surface.HasFrame)surface.Waiting(note.Text);
+  double elapsed=clock.Elapsed.TotalSeconds;clock.Restart();
+  if(clip.Ready==0){if(clip.Ended){playing=false;UpdateControls();}return;}
+  if(index<0){ShowFrame(0);return;}
+  if(dragging||!playing)return;
+  if(rate.SelectedIndex<0)return;
+  int last=offset+clip.Ready-1;
+  position=Math.Min(last,position+elapsed*Movie.FPS*rates[rate.SelectedIndex]);
+  int wanted=(int)position-offset;
+  if(wanted!=index)ShowFrame(wanted);
+  if(!clip.Ended && index==clip.Ready-1)note.Text="Buffering the next frame… Pause to build a buffer, or choose a slower speed.";
+  if(clip.Ended && index==clip.Ready-1){
+   if(last<bar.Maximum-2*Movie.FPS&&clip.Ready>Movie.FPS*3){Request(last+Movie.FPS,true);return;}
+   playing=false;UpdateControls();
+  }
+ }
+ void ShowFrame(int n){
+  try{
+   using(var raw=new Bitmap(clip.Frame(n))){
+    // Omit the bottom diagnostic strip generated by the movie renderer.
+    surface.SetFrame(raw.Clone(new Rectangle(0,0,raw.Width,raw.Height-(int)Math.Ceiling(raw.Height*.035)),raw.PixelFormat));
+   }
+   index=n;clip.Position=n;bar.Value=Math.Min(bar.Maximum,offset+n);UpdateControls();
+  }catch(Exception e){playing=false;note.Text=e.Message;UpdateControls();}
+ }
+ void SavePhoto(){
+  playing=false;UpdateControls();
+  var stem=LogStore.Validate(title.Text,90);
+  string suffix=photos==null?"-"+Stamp(bar.Value).Replace(':','-')+"-"+(bar.Value%Movie.FPS).ToString("D2"):"";
+  string path=Path.Combine(store.PhotoFolder(person.Text),stem+suffix+".jpg");
+  surface.SaveImage(path);if(!person.Items.Contains(person.Text.Trim()))person.Items.Add(person.Text.Trim());
+  MessageBox.Show(this,"Saved "+path,"Gallery");
  }
  void Import(){
   using(var d=new OpenFileDialog{Filter="JPEG screenshots|*.jpg;*.jpeg",Multiselect=true}){
-   if(d.ShowDialog()==DialogResult.OK){LoadFiles(d.FileNames.Take(30).ToArray());note.Text="Imported for preview. Save the selected photo to keep it in your gallery.";}
+   if(d.ShowDialog()==DialogResult.OK)LoadPhotos(d.FileNames);
   }
  }
- string Folder(){return store.PhotoFolder(person.Text);}
  void Gallery(){
-  string folder=Folder();
-  var files=new DirectoryInfo(folder).GetFiles("*.jpg").Where(f=>(f.Attributes&FileAttributes.ReparsePoint)==0).OrderByDescending(f=>f.LastWriteTimeUtc).Select(f=>f.FullName).Take(30).ToArray();
-  if(files.Length==0){note.Text="No photos under this character yet. Use Save to gallery first.";return;}
-  LoadFiles(files);note.Text="Showing the latest photos for "+person.Text+". Use Open character folder for all files.";
+  LoadPhotos(new DirectoryInfo(store.PhotoFolder(person.Text)).GetFiles("*.jpg").Where(f=>(f.Attributes&FileAttributes.ReparsePoint)==0).OrderByDescending(f=>f.LastWriteTimeUtc).Select(f=>f.FullName).ToArray());
  }
- void SavePhoto(){
-  string name=LogStore.Validate(title.Text,90);string folder=Folder();
-  string path=Path.Combine(folder,name+".jpg");
-  using(var f=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None))f.Write(frames[index],0,frames[index].Length);
-  if(!person.Items.Contains(person.Text.Trim()))person.Items.Add(person.Text.Trim());
-  note.Text="Saved "+path;
+ void LoadPhotos(string[] paths){
+  if(paths.Length==0){note.Text="No saved photos for this character.";return;}
+  photos=paths;bar.Maximum=paths.Length-1;ShowPhoto(0);note.Text="Select a demo or click Refresh to return to playback.";
  }
- async void Run(bool playback){
-  if(stop!=null){stop.Cancel();note.Text="Stopping and cleaning up the temporary client…";return;}
-  if(demos.SelectedIndex<0)return;
-  if(MessageBox.Show(this,"Use only trusted recordings. This launches a temporary copy of the game client and requires about 10 GB free. A game window may briefly appear during loading. Continue?",playback?"Play demo":"Render frames",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
-  string file=Path.Combine(Demo.Folder,demos.Text);int mode=preset.SelectedIndex,sec=(int)start.Value;
-  string label=preset.Text;decimal z=distance.Value,p=pitch.Value,t=turn.Value;
-  Button active=playback?play:render;active.Text="Stop";stop=new CancellationTokenSource();
-  foreach(Control c in Controls)if(c!=active && c!=surface && !(c is Label))c.Enabled=false;
+ void ShowPhoto(int n){
   try{
-   var token=stop.Token;
-   Action<string> status=msg=>BeginInvoke(new Action(()=>note.Text=msg));
-   Func<IntPtr,int,bool> attach=(h,id)=>(bool)Invoke(new Func<bool>(()=>surface.Attach(h,id)));
-   var data=await Task.Run(()=>CaptureEngine.Run(file,mode,z,p,t,sec,status,token,Path.GetTempPath(),playback?attach:null));
-   if(playback){note.Text="Playback finished.";return;}
-   frames.Clear();frames.AddRange(data);captions.Clear();
-   for(int i=1;i<=frames.Count;i++)captions.Add(Path.GetFileNameWithoutExtension(file)+" - "+label+" - "+sec+"s - "+i);
-   note.Text="Rendered "+frames.Count+" frames. Choose a character and title to keep a frame.";
-  }catch(OperationCanceledException){note.Text="Cancelled.";}catch(Exception e){note.Text=e.Message;}
-  finally{
-   foreach(Control c in Controls)c.Enabled=true;
-   foreach(var c in camera)c.Enabled=mode==3;
-   surface.ResetSurface();play.Text="Play demo";render.Text="Render frames";stop.Dispose();stop=null;
-   if(playback){save.Enabled=frames.Count>0;prev.Enabled=next.Enabled=frames.Count>1;}else Display(frames.Count-1);
-  }
+   using(var im=new Bitmap(photos[n]))surface.SetFrame(new Bitmap(im));
+   title.Text=Path.GetFileNameWithoutExtension(photos[n]);bar.Value=n;surface.Fit();UpdateControls();
+  }catch(Exception e){note.Text=e.Message;}
  }
 }
