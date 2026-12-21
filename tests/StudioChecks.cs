@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.IO;
 using System.Windows.Forms;
@@ -32,6 +32,14 @@ class StudioChecks{
     if(probe.presses!=1||probe.releases!=1)throw new Exception("F2 delivery");
   }
   Console.WriteLine("Resolution, editor attachment, detach, F2 delivery and isolation passed");
+  if(CaptureEngine.PreviewSize(native)!=new System.Drawing.Size(1280,800))throw new Exception("Light preview");
+  var buffered=new Movie{Requested=15,Ready=100};
+  if(!buffered.CanWaitFor(145)||buffered.CanWaitFor(149)||buffered.CanWaitFor(14))throw new Exception("Short seek");
+  buffered.FrameRate=Movie.PreviewFPS;
+  if(!buffered.CanWaitFor(112)||buffered.CanWaitFor(113))throw new Exception("Preview short seek");
+  buffered.Ended=true;
+  if(buffered.CanWaitFor(101))throw new Exception("Cannot wait after end");
+  Console.WriteLine("Light preview sizing and short seek boundaries passed");
   using(var surface=new ReplaySurface()){
     surface.Size=new System.Drawing.Size(800,450);
     surface.SetFrame(new System.Drawing.Bitmap(800,450));
@@ -82,6 +90,15 @@ class StudioChecks{
   using(var studio=new Studio(store,"",delegate{},delegate(string path){})){
     if(!studio.Controls.OfType<LiveView>().Any()||!studio.Controls.Cast<Control>().Any(c=>c.Text=="Live camera"))throw new Exception("Live camera missing");
     studio.Sync(store,"","Test Hero");
+    var toggle=studio.Controls.OfType<CheckBox>().Single(c=>c.Text=="Light preview");
+    var bar=studio.Controls.OfType<TrackBar>().Single();
+    if(toggle.Checked)throw new Exception("Full detail default");
+    if(bar.Maximum>120){
+      bar.Value=120;toggle.Checked=true;
+      if(bar.Value!=30)throw new Exception("Light preview position");
+      toggle.Checked=false;
+      if(bar.Value!=120)throw new Exception("Full detail position");
+    }
     if(!studio.Controls.Cast<Control>().Any(c=>c.Text=="Edit in Demolisher"))throw new Exception("Editor button");
     if(!studio.Controls.Cast<Control>().Any(c=>c.Text=="Play"))throw new Exception("Replay button");
   }

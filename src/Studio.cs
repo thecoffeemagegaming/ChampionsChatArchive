@@ -13,6 +13,7 @@ sealed class Studio:UserControl {
  readonly ComboBox person=new ComboBox(),demos=new ComboBox(),preset=new ComboBox(),rate=new ComboBox();
  readonly NumericUpDown distance=new NumericUpDown(),pitch=new NumericUpDown(),turn=new NumericUpDown();
  readonly TextBox title=new TextBox();
+ readonly CheckBox fast=new CheckBox();
  readonly TrackBar bar=new TrackBar();
  readonly Timer tick=new Timer{Interval=28};
  readonly Stopwatch clock=new Stopwatch();
@@ -101,7 +102,7 @@ sealed class Studio:UserControl {
    title.Text=Path.GetFileNameWithoutExtension(Selected);
   }catch(Exception ex){note.Text=ex.Message;}
   surface.Waiting(length>0?Path.GetFileName(Selected)+"\nPress Play to load the recording.":note.Text);
-  bar.Maximum=Math.Max(1,length*Movie.FPS-1);bar.Value=0;UpdateControls();
+  bar.Maximum=Math.Max(1,length*fps-1);bar.Value=0;UpdateControls();
  }
  void Browse(){
   using(var d=new OpenFileDialog{Filter="Champions Online demo|*.demo",InitialDirectory=Demo.Folder}){
@@ -173,7 +174,18 @@ sealed class Studio:UserControl {
   demos.SelectedIndexChanged+=delegate{SelectFile();};
   b=Btn("Browse",951,87,82,Browse);b.Height=27;locked.Add(b);
   b=Btn("Refresh",1039,87,87,()=>Sync(store,Selected,person.Text));b.Height=27;locked.Add(b);
-  FieldLabel("CAMERA PRESET",166);Combo(preset,189,false);
+  LabelAt("CAMERA PRESET",830,166,145,21,mint,9,true).Anchor=right;
+  Add(fast,"Light preview",979,159,147,28);fast.BackColor=navy;fast.Anchor=right;fast.Font=new Font("Segoe UI",9);
+  fast.CheckedChanged+=delegate{
+   double seconds=(double)bar.Value/fps;
+   fps=fast.Checked?Movie.PreviewFPS:Movie.FPS;
+   bar.Maximum=Math.Max(1,length*fps-1);
+   bar.Value=Math.Min(bar.Maximum,(int)Math.Round(seconds*fps));position=bar.Value;
+   surface.SetFrame(null);surface.Waiting("Press Play to load at "+Stamp(bar.Value));
+   note.Text=fast.Checked?"Light preview samples 3 frames/s at up to 1280 × 800. Stop and uncheck for full detail.":"Full detail at 12 frames/s. Live camera uses the live window size.";
+   UpdateControls();
+  };
+  Combo(preset,189,false);
   preset.Items.AddRange(new[]{"Original recording","Full body","Close-up","Custom camera"});
   FieldLabel("DISTANCE          PITCH °          ROTATE °",238);
   Number(distance,830,263,93,2,100,1);Number(pitch,932,263,88,-70,70,0);Number(turn,1029,263,97,-180,180,0);
@@ -204,7 +216,8 @@ sealed class Studio:UserControl {
   Disposed+=delegate{tick.Dispose();};
   Sync(store,current,"");
  }
- static string Stamp(int frame){return TimeSpan.FromSeconds(frame/Movie.FPS).ToString(@"hh\:mm\:ss");}
+ int fps=Movie.FPS;
+ string Stamp(int frame){return TimeSpan.FromSeconds(frame/fps).ToString(@"hh\:mm\:ss");}
  async void EditDemo(){
   if(EditorOpen||Busy||editing||photos!=null||length<1)return;
   string source=Selected;
@@ -233,8 +246,8 @@ sealed class Studio:UserControl {
  }
  async void StartLive(){
   if(EditorOpen||liveStop!=null||closing||length<1||photos!=null)return;
-  if(MessageBox.Show(this,"Open this trusted demo in live mode? This replaces timeline playback and uses about 10 GB of temporary space. A window may appear during loading.","Live camera",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
-  int seconds=bar.Value/Movie.FPS;
+  if(MessageBox.Show(this,"Open this trusted demo in live mode? This replaces timeline playback and uses about 10 GB of temporary space. Game archives are reused until you exit. A window may appear during loading.","Live camera",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
+  int seconds=bar.Value/fps;
   string source=Selected;
   if(session!=null)StopPlayback();
   liveStop=new System.Threading.CancellationTokenSource();
@@ -263,6 +276,7 @@ sealed class Studio:UserControl {
   foreach(var c in timeline)c.Enabled=!active;
   timeline[0].Enabled=true;
   free.Visible=active;liveButton.Visible=!active;
+  fast.Enabled=!Busy&&photos==null;
   preset.Enabled=!active;
   distance.Enabled=pitch.Enabled=turn.Enabled=!active&&preset.SelectedIndex==3;
   tools.Visible=active;apply.Visible=!active;
@@ -282,7 +296,7 @@ sealed class Studio:UserControl {
    halt.Enabled=!liveStop.IsCancellationRequested;
    count.Text="LIVE CAMERA";return;
   }
-  count.Text=gallery?(bar.Value+1)+" / "+photos.Length:Stamp(bar.Value)+"  /  "+Stamp(length*Movie.FPS);
+  count.Text=gallery?(bar.Value+1)+" / "+photos.Length:Stamp(bar.Value)+"  /  "+Stamp(length*fps);
  }
  bool expanded;
  void Expand(){
@@ -308,28 +322,32 @@ sealed class Studio:UserControl {
   playing=!playing;clock.Restart();UpdateControls();
  }
  void Step(int dir){
-  Seek(photos!=null?bar.Value+dir:bar.Value+dir*Movie.FPS*10);
+  Seek(photos!=null?bar.Value+dir:bar.Value+dir*fps*10);
  }
  void Seek(int target){
   target=Math.Max(0,Math.Min(target,bar.Maximum));
   if(photos!=null){ShowPhoto(target);return;}
   if(!Busy){bar.Value=target;position=target;surface.SetFrame(null);surface.Waiting("Press Play to load at "+Stamp(target));UpdateControls();return;}
-  int local=target-clip.First*Movie.FPS;
+  int local=target-clip.First*fps;
   if(local>=clip.Requested && local<clip.Ready){position=target;ShowFrame(local);clock.Restart();}
-  else Request(target,playing);
+  else if(clip.CanWaitFor(local)){
+   position=target;index=-1;bar.Value=target;clock.Restart();
+   surface.SetFrame(null);surface.Waiting("Buffering to "+Stamp(target)+"…");UpdateControls();
+   note.Text="Buffering to "+Stamp(target)+"…";
+  }else Request(target,playing);
  }
  void Request(int target,bool run){
   target=Math.Max(0,Math.Min(target,bar.Maximum));
-  int sec=Math.Max(0,target/Movie.FPS-3);
-  clip=new Movie{First=sec,Duration=length};
+  int sec=target/fps;
+  clip=new Movie{First=sec,Duration=length,FrameRate=fps};
   session.Request(new Session.Job{Source=Selected,Mode=preset.SelectedIndex,Distance=distance.Value,Pitch=pitch.Value,Yaw=turn.Value,Clip=clip});
-  playing=run;index=-1;offset=sec*Movie.FPS;position=target;bar.Value=target;
+  playing=run;index=-1;offset=sec*fps;position=target;bar.Value=target;
   surface.Fit();surface.SetFrame(null);surface.Waiting("Preparing "+preset.Text+" at "+Stamp(target)+"…");UpdateControls();clock.Restart();
  }
  async void Start(){
-  if(EditorOpen||Busy||length<1||MessageBox.Show(this,"Play this trusted recording? A temporary copy of the installed game needs about 10 GB of free disk space. A window may flash during loading. The player shows silent rendered frames.","Prepare demo",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
-  session=new Session();Request(bar.Value,true);tick.Start();
-  try{await Task.Run(()=>session.Run());note.Text="Player stopped. Temporary files cleared.";}
+  if(EditorOpen||Busy||length<1||MessageBox.Show(this,"Play this trusted recording? The first load needs about 10 GB free. Temporary game archives are reused until you exit. A window may flash during loading. The player shows silent rendered frames.","Prepare demo",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
+  session=new Session{Fast=fast.Checked};Request(bar.Value,true);tick.Start();
+  try{await Task.Run(()=>session.Run());note.Text="Playback files cleared. Game archives stay cached until exit.";}
   catch(OperationCanceledException){note.Text="Player stopped.";}
   catch(Exception ex){note.Text=ex.Message;}
   finally{tick.Stop();if(!surface.HasFrame)surface.Waiting(note.Text);session.Dispose();session=null;closing=false;playing=false;UpdateControls();}
@@ -343,18 +361,19 @@ sealed class Studio:UserControl {
   if(index<0){
    int desired=Math.Max(0,(int)position-offset);
    if(clip.Ready<=desired&&!clip.Ended){surface.Waiting("Loading camera at "+Stamp((int)position)+"…");return;}
+   if(clip.Ended&&clip.Ready<=desired&&desired>=fps){Request((int)position,playing);return;}
    int first=Math.Min(clip.Ready-1,desired);
    position=offset+first;ShowFrame(first);clock.Restart();return;
   }
   if(dragging||!playing)return;
   if(rate.SelectedIndex<0)return;
   int last=offset+clip.Ready-1;
-  position=Math.Min(last,position+elapsed*Movie.FPS*rates[rate.SelectedIndex]);
+  position=Math.Min(last+0.999,position+elapsed*fps*rates[rate.SelectedIndex]);
   int wanted=(int)position-offset;
   if(wanted!=index)ShowFrame(wanted);
-  if(!clip.Ended && index==clip.Ready-1)note.Text="Buffering the next frame… Pause to build a buffer, or choose a slower speed.";
+  if(!clip.Ended && index==clip.Ready-1)note.Text="Buffering… Pause to build a buffer. For continuous playback, choose Live camera.";
   if(clip.Ended && index==clip.Ready-1){
-   if(last<bar.Maximum-2*Movie.FPS&&clip.Ready>Movie.FPS*3){Request(last+Movie.FPS,true);return;}
+   if(last<bar.Maximum-2*fps&&clip.Ready>fps*3){Request(last+1,true);return;}
    playing=false;UpdateControls();
   }
  }
@@ -370,7 +389,8 @@ sealed class Studio:UserControl {
  void SavePhoto(){
   playing=false;UpdateControls();
   var stem=LogStore.Validate(title.Text,90);
-  string suffix=photos==null?"-"+Stamp(bar.Value).Replace(':','-')+"-"+(bar.Value%Movie.FPS).ToString("D2"):"";
+  string suffix=photos==null?"-"+Stamp(bar.Value).Replace(':','-')+"-"+(bar.Value%fps).ToString("D2"):"";
+  if(photos==null&&fast.Checked)suffix+="-preview";
   string path=Path.Combine(store.PhotoFolder(person.Text),stem+suffix+".jpg");
   surface.SaveImage(path);if(!person.Items.Contains(person.Text.Trim()))person.Items.Add(person.Text.Trim());
   MessageBox.Show(this,"Saved "+path,"Gallery");

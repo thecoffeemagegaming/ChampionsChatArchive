@@ -60,16 +60,47 @@ static class CaptureEngine {
         foreach(var f in Directory.GetFiles(folder))File.Delete(f);
         Directory.Delete(folder);
     }
-    internal static void Stage(Action<string> report,CancellationToken token,string parent,Action<string> prepared){
+    // Reuse only independent archive copies, never binaries, preferences or recordings.
+    static string cache;
+    static readonly Dictionary<string,string> stamps=new Dictionary<string,string>();
+    static string Stamp(string path){
+        var f=new FileInfo(path);
+        if(!f.Exists||(f.Attributes&FileAttributes.ReparsePoint)!=0)return null;
+        return f.Length+":"+f.LastWriteTimeUtc.Ticks;
+    }
+    internal static void ClearCache(){
+        if(cache!=null&&Directory.Exists(cache))Cleanup(cache);
+        cache=null;stamps.Clear();
+    }
+    internal static System.Drawing.Size PreviewSize(System.Drawing.Size native){
+        double scale=Math.Min(1280.0/native.Width,800.0/native.Height);
+        return new System.Drawing.Size((int)(native.Width*scale/2)*2,(int)(native.Height*scale/2)*2);
+    }
+    internal static void Stage(Action<string> report,CancellationToken token,string parent,Action<string> prepared,bool fast=false){
         string game=Directory.GetParent(Demo.Folder).FullName;
         var assets=new List<string>{"GameClient.exe",@"Microsoft.VC80.CRT\Microsoft.VC80.CRT.manifest"};
         assets.AddRange("D3DCompiler_42 d3dx11_42 D3DX9_37 d3dx9_42 dbghelp libsndfile-1 nvtt NxCooking ortp PhysXCore physxcudart_20 PhysXLoader steam_api vivoxoal vivoxsdk xinput1_3 xinput9_1_0".Split(' ').Select(n=>n+".dll"));
         assets.AddRange(Directory.GetFiles(Path.Combine(game,"piggs"),"*.hogg").Select(asset=>Path.Combine("piggs",Path.GetFileName(asset))));
-        long size=assets.Sum(a=>new FileInfo(Path.Combine(game,a)).Length);
+        var archives=assets.Where(a=>a.EndsWith(".hogg",StringComparison.OrdinalIgnoreCase)).ToArray();
         FileGuard.Destination(parent,"test",false);
+        if(cache!=null&&(!Directory.Exists(cache)||Path.GetDirectoryName(cache)!=parent.TrimEnd(Path.DirectorySeparatorChar)))ClearCache();
+        if(cache==null)cache=Directory.CreateDirectory(Path.Combine(parent,"HeroStudio-"+Guid.NewGuid().ToString("N"))).FullName;
+        FileGuard.Destination(cache,"check",false);
+        if((File.GetAttributes(cache)&FileAttributes.ReparsePoint)!=0)throw new IOException("Invalid archive cache.");
+        var reusable=new HashSet<string>();
+        var sources=new Dictionary<string,string>();
+        foreach(string a in archives){
+            string saved=Path.Combine(cache,Path.GetFileName(a));
+            string stamp;
+            sources[a]=Stamp(Path.Combine(game,a));
+            if(sources[a]!=null&&stamps.TryGetValue(a,out stamp)&&stamp==sources[a]+"|"+Stamp(saved))reusable.Add(a);
+            else if(File.Exists(saved))File.Delete(saved);
+        }
+        long size=assets.Where(a=>!reusable.Contains(a)).Sum(a=>new FileInfo(Path.Combine(game,a)).Length);
         if(new DriveInfo(Path.GetPathRoot(parent)).AvailableFreeSpace<size+2000000000L)throw new IOException("Free at least 10 GB on the working drive before rendering.");
         string root=Path.Combine(parent,"HeroStudio-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
+        var staged=new Dictionary<string,string>();
         
         try{
             string d=Directory.CreateDirectory(Path.Combine(root,"Live")).FullName;
@@ -77,14 +108,22 @@ static class CaptureEngine {
 
             long copied=0;
             foreach(string a in assets){
-                report("Preparing playback   "+(100*copied/size)+"%");
+                token.ThrowIfCancellationRequested();
+                if(reusable.Contains(a)){
+                    File.Move(Path.Combine(cache,Path.GetFileName(a)),Path.Combine(d,a));
+                    staged[a]=Stamp(Path.Combine(d,a));
+                    continue;
+                }
+                report(reusable.Count==archives.Length?"Reusing game archives…":"Preparing playback   "+(100*copied/size)+"%");
                 CopyAsset(Path.Combine(game,a),Path.Combine(d,a),token);
+                if(sources.ContainsKey(a))staged[a]=Stamp(Path.Combine(d,a));
                 copied+=new FileInfo(Path.Combine(d,a)).Length;
             }
             string prefs=Path.Combine(game,"localdata","Gameprefs.Pref");
             var settings=new List<string>();
             if(File.Exists(prefs))settings.AddRange(File.ReadLines(prefs).Where(l=>Regex.IsMatch(l,@"^\s*PrefEntry GfxSettings\.[a-zA-Z0-9_]+ [a-zA-Z0-9. -]+$")&&!Regex.IsMatch(l,@"\.(ScreenHeight|ScreenWidth|Maximized|Fullscreen|CharacterDetailLevel) ")));
             var resolution=Resolution(File.Exists(prefs)?File.ReadLines(prefs):Enumerable.Empty<string>());
+            if(fast)resolution=PreviewSize(resolution);
             settings.AddRange(new[]{"\tPrefEntry GfxSettings.ScreenWidth "+resolution.Width,"\tPrefEntry GfxSettings.ScreenHeight "+resolution.Height,"\tPrefEntry GfxSettings.Fullscreen 0","\tPrefEntry GfxSettings.Maximized 0","\tPrefEntry GfxSettings.CharacterDetailLevel 2","\tPrefEntry HasSetGamma 1"});
             File.WriteAllLines(Path.Combine(d,"localdata","Gameprefs.Pref"),settings,new UTF8Encoding(false));
             token.ThrowIfCancellationRequested();
@@ -92,7 +131,16 @@ static class CaptureEngine {
             prepared(d);
 
         }finally{
-            report("Clearing temporary game copy…");
+            report("Clearing playback files…");
+            foreach(var pair in staged){
+                string a=pair.Key;
+                string path=Path.Combine(root,"Live",a);
+                try{
+                    if(pair.Value==null||pair.Value!=Stamp(path)||sources[a]!=Stamp(Path.Combine(game,a)))continue;
+                    File.Move(path,Path.Combine(cache,Path.GetFileName(a)));
+                    stamps[a]=sources[a]+"|"+pair.Value;
+                }catch(IOException){}catch(UnauthorizedAccessException){}
+            }
             for(int i=0;Directory.Exists(root);i++){
                 try{Cleanup(root);}catch(IOException){if(i>=4)throw new IOException("Could not remove temporary copy: "+root);Thread.Sleep(600);}
             }

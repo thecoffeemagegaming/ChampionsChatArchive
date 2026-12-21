@@ -555,7 +555,7 @@ partial class Library:Form{
    saveFolder=d.SelectedPath;info.Text="Saved "+shown.Length+" entries to "+file;
   }
  }
- [STAThread]static void Main(){Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Application.Run(new Library());}
+ [STAThread]static void Main(){Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);try{Application.Run(new Library());}finally{try{CaptureEngine.ClearCache();}catch(Exception e){MessageBox.Show("Could not clear temporary archives. "+e.Message);}}}
 }
 
 

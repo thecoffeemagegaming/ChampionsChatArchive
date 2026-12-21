@@ -1,4 +1,4 @@
-CHAMPION COMPANION 4.4.0    /    LOCAL PLAYER
+﻿CHAMPION COMPANION 4.5.0    /    LOCAL PLAYER
 Choose Demo player. Pick a completed recording from the list or Browse.
 For interactive playback choose Live camera. Click in the scene and press
 F2 or use Free cam. WASD moves, Q rises and Z descends. Press F2 again
@@ -6,10 +6,16 @@ to follow the recording. Expand enlarges the live view. Show tools reveals
 the native replay controls. Stop returns to the original timeline position.
 Live camera does not transfer the new angle to the timeline or gallery.
 
-Timeline rendering requests the game resolution with a 1920 x 1080 fallback.
+For fewer, smaller frames, tick Light preview before Play. Timeline frames and gallery
+saves then use up to 1280 x 800. Sampling 3 frames per second reduces
+file count and makes motion less smooth. Speed varies by scene. Stop and uncheck to return
+to full resolution at the same approximate time. Camera setup and game
+startup still take time in both modes.
+Short forward seeks wait for frames arriving within four seconds of video.
+Full-detail timeline rendering requests the game resolution with a 1920 x 1080 fallback.
 Windows can limit actual output to the available window area.
 For the timeline and gallery press Play. A temporary game client renders silent JPEGs offscreen at a
-target of 12 frames per second. It needs the installed Steam version of
+target of 12 frames per second in full detail. It needs the installed Steam version of
 Champions Online and about 10 GB of free space. Open only trusted demos.
 The first scene can take a minute or longer. The game may flash on screen.
 Pause to let it buffer. Rendering may run slower than the selected speed.
@@ -24,7 +30,9 @@ Drag to pan (the first drag zooms to 125%). Scroll to zoom, Fit to reset. Double
 expand it. Escape restores the controls. Space toggles playback and arrows
 skip when the picture is focused. The bottom 3.5% is trimmed to remove
 the diagnostic strip. Gallery saves keep the unzoomed frame.
-Stop clears the temporary files and unlocks recording selection and chats.
+Stop removes temporary demo copies and rendered frames. It unlocks recording
+selection and chats. Temporary game archives (about 8.4 GB) are reused
+while the app stays open and removed when you exit normally.
 If interrupted, a HeroStudio- folder may remain in Windows Temp.
 Read demo chat opens the selected recording as text.
 

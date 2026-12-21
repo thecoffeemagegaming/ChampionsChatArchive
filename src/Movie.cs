@@ -9,6 +9,8 @@ using System.Text.RegularExpressions;
 
 internal sealed class Movie {
     public const int FPS=12;
+    internal const int PreviewFPS=3;
+    internal int FrameRate=FPS;
     internal volatile int Ready,Requested,Position;
     internal int First;
     internal volatile string Status="Preparing the recording…";
@@ -23,6 +25,10 @@ internal sealed class Movie {
         }
         if(to<=from||to-from>86400)throw new IOException("This demo has no valid end time. Stop recording in game before opening it.");
         return (int)(to-from);
+    }
+    internal bool CanWaitFor(int local){
+        int ready=Ready;
+        return !Ended&&local>=Requested&&local>=0&&local<=ready+4*FrameRate;
     }
     public static int Target(int now,double delta,double rate,int last){
         return Math.Max(0,Math.Min(last,now+(int)Math.Floor(delta*rate*FPS)));
@@ -45,7 +51,7 @@ internal sealed class Movie {
     }
     internal void Produce(string root,CancellationToken token){
         DirectoryPath=Path.Combine(root,"screenshots");
-        string args="-demo_movie_save "+Shot+" -demo_playbackRange "+First+" "+Duration+" -demo_playback_fps "+FPS+" -maxInactiveFps 60 -windowed";
+        string args="-demo_movie_save "+Shot+" -demo_playbackRange "+First+" "+Duration+" -demo_playback_fps "+FrameRate+" -maxInactiveFps 60 -windowed";
         var launch=new ProcessStartInfo(Path.Combine(root,"GameClient.exe"),args){WorkingDirectory=root,UseShellExecute=false,WindowStyle=ProcessWindowStyle.Hidden};
         launch.EnvironmentVariables["__COMPAT_LAYER"]="HIGHDPIAWARE";
         using(var game=Process.Start(launch)){
@@ -56,7 +62,7 @@ internal sealed class Movie {
                     bool exited=game.HasExited;
                     if(!exited)KeepOffscreen(game);
                     int before=Ready;
-                    while(Ready<((Duration-First)*FPS)){
+                    while(Ready<((Duration-First)*FrameRate)){
                         string path=Frame(Ready);
                         if(!File.Exists(path))break;
                         try{
@@ -68,18 +74,18 @@ internal sealed class Movie {
                         Ready++;
                     }
                     if(Ready>before)stall.Restart();
-                    while(oldest<Position-90*FPS && oldest<Ready){
+                    while(oldest<Position-90*FrameRate && oldest<Ready){
                         try{File.Delete(Frame(oldest));oldest++;Requested=oldest;}catch(IOException){break;}
                     }
-                    if(exited||Ready>=(Duration-First)*FPS)break;
-                    if(new DriveInfo(Path.GetPathRoot(root)).AvailableFreeSpace<1500000000L || Ready-Position>FPS*240){
+                    if(exited||Ready>=(Duration-First)*FrameRate)break;
+                    if(new DriveInfo(Path.GetPathRoot(root)).AvailableFreeSpace<1500000000L || Ready-Position>FrameRate*240){
                         Status="Buffer limit reached. Use Apply at the current time to continue.";break;
                     }
                     if(stall.Elapsed.TotalSeconds>(Ready==0?170:25)){
                         Status="Renderer stopped producing frames. Use Apply to resume.";break;
                     }
-                    Status=Ready==0?"Loading the scene…  "+(int)stall.Elapsed.TotalSeconds+"s":"Rendering ahead   •   "+(Ready/FPS)+"s available";
-                    Thread.Sleep(75);
+                    Status=Ready==0?"Loading the scene…  "+(int)stall.Elapsed.TotalSeconds+"s":"Rendering ahead   •   "+Math.Max(0,(Ready-Position)/FrameRate)+"s buffered";
+                    token.WaitHandle.WaitOne(35);
                 }
             }finally{
                 if(!game.HasExited){game.CloseMainWindow();if(!game.WaitForExit(4500)){game.Kill();game.WaitForExit(5000);}}
@@ -87,13 +93,14 @@ internal sealed class Movie {
         }
         if(Ready==0)throw new IOException("No frames received. Try Original at 0 seconds and check free space.");
         Ended=true;
-        if(Ready>=(Duration-First)*FPS-2)Status="Recording ready.";
+        if(Ready>=(Duration-First)*FrameRate-2)Status="Recording ready.";
         else if(Status.StartsWith("Rendering"))Status="End of available frames. Use Apply to load another section.";
         token.WaitHandle.WaitOne();
     }
 }
 
 internal sealed class Session : IDisposable {
+    internal bool Fast;
     public class Job {
         public string Source;
         public int Mode;
@@ -141,7 +148,7 @@ internal sealed class Session : IDisposable {
                     job.Clip.Ended=true;job.Clip.Status=ex.Message;Message="";
                 }
             }
-        });
+        },Fast);
     }
     public void Dispose(){change.Dispose();closing.Dispose();if(Current!=null)Current.Cancel.Dispose();}
 }
