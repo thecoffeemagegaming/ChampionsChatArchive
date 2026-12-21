@@ -1,6 +1,11 @@
-CHAMPION COMPANION 4.1.1    /    LOCAL PLAYER
+CHAMPION COMPANION 4.2.0    /    LOCAL PLAYER
 Choose Demo player. Pick a completed recording from the list or Browse.
-Press Play. A temporary game client renders silent JPEGs offscreen at a
+For interactive playback choose Live camera. Click in the scene and try
+F2 to toggle free camera, then try right-drag to look around (experimental). Show tools reveals
+the native replay controls. Stop returns to the original timeline position.
+Live camera does not transfer the new angle to the timeline or gallery.
+
+For the timeline and gallery press Play. A temporary game client renders silent JPEGs offscreen at a
 target of 12 frames per second. It needs the installed Steam version of
 Champions Online and about 10 GB of free space. Open only trusted demos.
 The first scene can take a minute or longer. The game may flash on screen.
@@ -12,7 +17,7 @@ Pause on a scene, choose Custom camera, adjust distance, pitch and rotation,
 then click Apply camera. The player reloads the selected time and keeps
 your pause state. This is a new render, not an instantaneous adjustment.
 The player can only adjust recordings with relative camera data.
-Scroll to zoom, drag to pan, Fit to reset. Double-click the picture to
+Drag to pan (the first drag zooms to 125%). Scroll to zoom, Fit to reset. Double-click the picture to
 expand it. Escape restores the controls. Space toggles playback and arrows
 skip when the picture is focused. The bottom 3.5% is trimmed to remove
 the diagnostic strip. Gallery saves keep the unzoomed frame.

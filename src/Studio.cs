@@ -22,6 +22,11 @@ sealed class Studio:UserControl {
  LogStore store;
  Label note,count,caption;
  Button play,halt,apply,save,rewind,forward;
+ readonly LiveView live=new LiveView();
+ System.Threading.CancellationTokenSource liveStop;
+ Button liveButton,tools;
+ Label help;
+ readonly List<Control> timeline=new List<Control>();
  Session session;
  Movie clip;
  bool playing,dragging,wasPlaying,changing,closing;
@@ -29,8 +34,8 @@ sealed class Studio:UserControl {
  double position;
  string[] photos;
  string Selected{get{return demos.SelectedIndex<0?"":files[demos.SelectedIndex];}}
- internal bool Busy{get{return session!=null;}}
- internal void StopPlayback(){if(session!=null){closing=true;playing=false;tick.Stop();session.Close();note.Text="Closing renderer and clearing temporary files…";halt.Enabled=play.Enabled=apply.Enabled=false;}}
+ internal bool Busy{get{return session!=null||liveStop!=null;}}
+ internal void StopPlayback(){if(liveStop!=null){liveStop.Cancel();halt.Enabled=false;note.Text="Closing live camera…";return;}if(session!=null){closing=true;playing=false;tick.Stop();session.Close();note.Text="Closing renderer and clearing temporary files…";halt.Enabled=play.Enabled=apply.Enabled=false;}}
  internal void Sync(LogStore logs,string current,string character){
   store=logs;
   string previous=Selected;
@@ -107,6 +112,7 @@ sealed class Studio:UserControl {
   locked.Add(Btn("My gallery",961,20,165,Gallery));
   surface.Expand=Expand;
   Add(surface,"",22,95,762,431);surface.BackColor=Color.Black;surface.Anchor=AnchorStyles.Left|AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Right;
+  Add(live,"",22,95,762,431);live.Anchor=surface.Anchor;live.Visible=false;live.BackColor=Color.Black;
   caption=LabelAt("",22,539,482,28,ForeColor,11,true);caption.Anchor=bottom|AnchorStyles.Right;
   count=LabelAt("",507,539,275,28,mint,10,true);count.Anchor=AnchorStyles.Right|AnchorStyles.Bottom;count.TextAlign=ContentAlignment.TopRight;
   Add(bar,"",18,566,774,32);bar.Anchor=surface.Anchor&~AnchorStyles.Top;bar.AutoSize=false;bar.Height=31;bar.TickStyle=TickStyle.None;bar.BackColor=ink;
@@ -120,7 +126,8 @@ sealed class Studio:UserControl {
   Add(rate,"",397,612,103,30);rate.DropDownStyle=ComboBoxStyle.DropDownList;rate.FlatStyle=FlatStyle.Flat;rate.Anchor=bottom;
   rate.Items.AddRange(new[]{"0.25×","0.5×","1×","1.5×","2×","4×"});rate.SelectedIndex=2;
   var fullView=Btn("Expand",507,608,76,()=>{if(surface.HasFrame)Expand();else note.Text="Play a recording or load a photo to expand the picture.";});fullView.Anchor=AnchorStyles.Right|AnchorStyles.Bottom;
-  foreach(var x in new[]{Btn("−",590,608,52,()=>surface.Zoom(-.25f)),Btn("Fit",650,608,74,surface.Fit),Btn("+",732,608,52,()=>surface.Zoom(.25f))})x.Anchor=AnchorStyles.Right|AnchorStyles.Bottom;
+  timeline.Add(fullView);
+  foreach(var x in new[]{Btn("−",590,608,52,()=>surface.Zoom(-.25f)),Btn("Fit",650,608,74,surface.Fit),Btn("+",732,608,52,()=>surface.Zoom(.25f))}){timeline.Add(x);x.Anchor=AnchorStyles.Right|AnchorStyles.Bottom;}
   note=LabelAt("",23,660,760,65,muted,10,false);note.Anchor=bottom|AnchorStyles.Right;
   FieldLabel("RECORDING",96);Combo(demos,121,false);locked.Add(demos);
   demos.SelectedIndexChanged+=delegate{SelectFile();};
@@ -136,8 +143,10 @@ sealed class Studio:UserControl {
    distance.Enabled=pitch.Enabled=turn.Enabled=m==3;
   };
   distance.Value=10;pitch.Value=9;preset.SelectedIndex=0;
-  apply=Btn("Apply camera",830,315,296,()=>{if(!Busy)Start();else Request((int)position,playing);});apply.BackColor=Color.FromArgb(27,100,126);
-  LabelAt("Apply reloads the scene. Scroll to zoom. Drag to pan. Double-click for a picture-only view.",830,365,295,76,muted,10,false).Anchor=right;
+  apply=Btn("Apply camera",830,315,144,()=>{if(!Busy)Start();else Request((int)position,playing);});apply.BackColor=Color.FromArgb(27,100,126);
+  liveButton=Btn("Live camera",982,315,144,StartLive);liveButton.BackColor=mint;liveButton.ForeColor=ink;
+  tools=Btn("Show tools",830,315,144,()=>{live.Toolbar=!live.Toolbar;tools.Text=live.Toolbar?"Hide tools":"Show tools";});
+  help=LabelAt("",830,365,295,76,muted,10,false);help.Anchor=right;
   FieldLabel("SAVE UNDER CHARACTER",447);Combo(person,473,true);person.MaxLength=60;
   FieldLabel("PHOTO TITLE",523);Add(title,"",830,549,296,28);title.Anchor=right;title.MaxLength=90;
   save=Btn("Save frame to gallery",830,600,296,SavePhoto);save.BackColor=gold;save.ForeColor=ink;
@@ -147,7 +156,39 @@ sealed class Studio:UserControl {
   Sync(store,current,"");
  }
  static string Stamp(int frame){return TimeSpan.FromSeconds(frame/Movie.FPS).ToString(@"hh\:mm\:ss");}
+ async void StartLive(){
+  if(liveStop!=null||closing||length<1||photos!=null)return;
+  if(MessageBox.Show(this,"Open this trusted demo in live mode? This replaces timeline playback and uses about 10 GB of temporary space. A window may appear during loading.","Live camera",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
+  int seconds=bar.Value/Movie.FPS;
+  string source=Selected;
+  if(session!=null)StopPlayback();
+  liveStop=new System.Threading.CancellationTokenSource();
+  var token=liveStop.Token;
+  try{
+   live.Toolbar=false;tools.Text="Show tools";
+   UpdateControls();
+   while(session!=null)await Task.Delay(100,token);
+   token.ThrowIfCancellationRequested();
+   surface.Visible=false;live.Visible=true;live.BringToFront();
+   var handle=live.Handle;
+   note.Text="Preparing live camera…";
+   await Task.Run(()=>Realtime.Run(source,seconds,live,s=>Invoke(new Action(()=>note.Text=s)),token));
+   note.Text="Live replay ended.";
+  }catch(OperationCanceledException){note.Text="Live camera stopped.";}
+  catch(Exception e){note.Text=e.Message;}
+  finally{
+   live.ResetSurface();surface.Visible=true;
+   liveStop.Dispose();liveStop=null;UpdateControls();
+  }
+ }
  void UpdateControls(){
+  bool active=liveStop!=null;
+  foreach(var c in timeline)c.Enabled=!active;
+  preset.Enabled=!active;
+  distance.Enabled=pitch.Enabled=turn.Enabled=!active&&preset.SelectedIndex==3;
+  tools.Visible=active;apply.Visible=!active;
+  liveButton.Enabled=!active&&!closing&&photos==null&&length>0;
+  help.Text=active?"Click inside the scene. Try F2 to toggle free camera, then try right-drag. Stop returns to the timeline.":"Live camera opens an experimental replay. Apply camera reloads the timeline with the selected preset.";
   bool gallery=photos!=null;
   play.Enabled=!gallery&&length>0&&!closing;play.Text=playing?"Pause":"Play";
   halt.Enabled=Busy&&!closing;apply.Enabled=!gallery&&length>0&&!closing;
@@ -156,7 +197,12 @@ sealed class Studio:UserControl {
   bar.Enabled=gallery||length>0;rate.Enabled=!gallery;
   save.Enabled=surface.HasFrame;
   foreach(var c in locked)c.Enabled=!Busy;
-  caption.Text=gallery?Path.GetFileName(photos[bar.Value]):Path.GetFileName(Selected)+(Busy&&session.Current!=null?"    •    "+preset.Items[session.Current.Mode].ToString():"");
+  caption.Text=gallery?Path.GetFileName(photos[bar.Value]):Path.GetFileName(Selected)+(session!=null&&session.Current!=null?"    •    "+preset.Items[session.Current.Mode].ToString():"");
+  if(active){
+   play.Enabled=rewind.Enabled=forward.Enabled=bar.Enabled=rate.Enabled=save.Enabled=false;
+   halt.Enabled=!liveStop.IsCancellationRequested;
+   count.Text="LIVE CAMERA";return;
+  }
   count.Text=gallery?(bar.Value+1)+" / "+photos.Length:Stamp(bar.Value)+"  /  "+Stamp(length*Movie.FPS);
  }
  bool expanded;
@@ -166,7 +212,7 @@ sealed class Studio:UserControl {
   else{surface.Dock=DockStyle.None;surface.Bounds=new Rectangle(22,95,ClientSize.Width-390,ClientSize.Height-301);surface.Anchor=AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Bottom;}
  }
  protected override bool ProcessCmdKey(ref Message msg,Keys key){
-  if(expanded||surface.Focused){
+  if(liveStop==null&&(expanded||surface.Focused)){
    if(key==Keys.Escape&&expanded){Expand();return true;}
    if(key==Keys.Space&&play.Enabled){Toggle();return true;}
    if(key==Keys.Left||key==Keys.Right){Step(key==Keys.Left?-1:1);return true;}

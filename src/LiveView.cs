@@ -1,0 +1,95 @@
+﻿﻿using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+
+// Only host the window of the isolated replay process created by CaptureEngine.
+sealed class LiveView : Panel {
+    [DllImport("user32.dll")] static extern IntPtr SetParent(IntPtr child,IntPtr parent);
+    [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr child);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h,int index);
+    [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h,int index,int style);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int width,int height,int flags);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out int pid);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h,uint message,IntPtr w,IntPtr l);
+    [StructLayout(LayoutKind.Sequential)] struct Rect {public int left,top,right,bottom;}
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h,out Rect r);
+    readonly Timer watch=new Timer{Interval=1250};
+    readonly Panel host=new Panel();
+    public LiveView(){Controls.Add(host);watch.Tick+=delegate{Fit();};}
+    protected override void Dispose(bool disposing){if(disposing)watch.Dispose();base.Dispose(disposing);}
+    IntPtr child;
+    int processId;
+    bool Owned(){
+        int id;
+        return child!=IntPtr.Zero && GetWindowThreadProcessId(child,out id)!=0 && id==processId;
+    }
+    public bool Attach(IntPtr window,int id){
+        int actual;
+        if(window==IntPtr.Zero || GetWindowThreadProcessId(window,out actual)==0 || actual!=id)return false;
+        if(child==window && Owned() && GetParent(window)==host.Handle)return true;
+        Visible=true;BringToFront();
+        int style=GetWindowLong(window,-16);
+        SetWindowLong(window,-16,(style & ~unchecked((int)0x80CF0000))|0x40000000);
+        SetParent(window,host.Handle);
+        if(GetParent(window)!=host.Handle){SetWindowLong(window,-16,style);Visible=false;return false;}
+        child=window;processId=id;Fit();watch.Start();return true;
+    }
+    [DllImport("user32.dll")]static extern bool GetClientRect(IntPtr h,out Rect rect);
+    [DllImport("user32.dll")]static extern bool ClientToScreen(IntPtr h,ref Point p);
+    bool toolbar;
+    public bool Toolbar { get{return toolbar;} set{toolbar=value;Fit();} }
+    public bool Attached {get{return Owned()&&GetParent(child)==host.Handle;}}
+    void Fit(){
+        if(!Attached||Width<100||Height<100)return;
+        Rect client,outer;var origin=Point.Empty;
+        if(!GetClientRect(child,out client)||!GetWindowRect(child,out outer)||!ClientToScreen(child,ref origin))return;
+
+        int cut=toolbar?0:52;
+        int left=origin.X-outer.left,top=origin.Y-outer.top;
+        host.SetBounds(-left,-top-cut,Width+left,Height+top+cut);
+        Point here=host.PointToScreen(Point.Empty);
+        if(Math.Abs(outer.left-here.X)<2&&Math.Abs(outer.top-here.Y)<2&&Math.Abs(client.right-Width)<2&&Math.Abs(client.bottom-Height-cut)<2)return;
+        SetWindowPos(child,IntPtr.Zero,0,0,Width+outer.right-outer.left-client.right,Height+cut+outer.bottom-outer.top-client.bottom,0x4014);
+    }
+    protected override void OnResize(EventArgs e){base.OnResize(e);Fit();}
+    public static void CloseOwned(IntPtr h,int id){
+        int actual;
+        if(h!=IntPtr.Zero && GetWindowThreadProcessId(h,out actual)!=0 && actual==id)
+            PostMessage(h,0x10,IntPtr.Zero,IntPtr.Zero);
+    }
+    public void ResetSurface(){watch.Stop();child=IntPtr.Zero;processId=0;Visible=false;}
+}
+
+internal static class Realtime {
+    internal static void Run(string source,int seconds,LiveView panel,Action<string> report,System.Threading.CancellationToken token){
+        CaptureEngine.Stage(report,token,System.IO.Path.GetTempPath(),root=>{
+            System.IO.File.Copy(FileGuard.DemoSource(source),System.IO.Path.Combine(root,"demos","LiveView.demo"));
+            string args="-demo_play LiveView -windowed -freecam 1"+(seconds>0?" -demo_playbackStart "+seconds:"");
+            var settings=new ProcessStartInfo(System.IO.Path.Combine(root,"GameClient.exe"),args){WorkingDirectory=root,UseShellExecute=false};
+            using(var client=Process.Start(settings)){
+                IntPtr h=IntPtr.Zero;var wait=Stopwatch.StartNew();
+                try{
+                    while(!client.WaitForExit(200)){
+                        token.ThrowIfCancellationRequested();
+                        if(h==IntPtr.Zero){
+                            client.Refresh();var window=client.MainWindowHandle;
+                            if(window!=IntPtr.Zero && client.MainWindowTitle.StartsWith("Champions Online",StringComparison.OrdinalIgnoreCase)
+                               && (bool)panel.Invoke(new Func<bool>(()=>panel.Attach(window,client.Id)))){
+                                h=window;report("Live camera connected. Click inside the scene to focus the camera.");
+                            }
+                            if(wait.Elapsed.TotalSeconds>120)throw new Exception("The replay window could not be attached.");
+                        }
+                    }
+                    if(h==IntPtr.Zero || client.ExitCode!=0)throw new Exception("Live playback failed. Use the timeline player instead.");
+                }finally{
+                    if(!client.HasExited){
+                        if(h!=IntPtr.Zero)LiveView.CloseOwned(h,client.Id);else client.CloseMainWindow();
+                        if(!client.WaitForExit(5000)){client.Kill();client.WaitForExit(5000);}
+                    }
+                }
+            }
+        });
+    }
+}

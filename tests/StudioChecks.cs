@@ -1,9 +1,19 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.IO;
 using System.Windows.Forms;
 class StudioChecks{
  public static void Run(){
+  using(var surface=new ReplaySurface()){
+    surface.Size=new System.Drawing.Size(800,450);
+    surface.SetFrame(new System.Drawing.Bitmap(800,450));
+    surface.Pan(40,10);
+    if(surface.View.Width!=1000||surface.View.X!=-60)throw new Exception("Drag from fit");
+    surface.Pan(500,0);surface.Pan(-10,0);
+    if(surface.View.X!=-10)throw new Exception("Drag reversal");
+    surface.Fit();
+    if(surface.View.X!=0||surface.View.Width!=800)throw new Exception("Reset frame");
+  }
   var fit=ReplaySurface.BoundsFor(new System.Drawing.Size(800,600),new System.Drawing.Size(1920,1080),1,0,0);
   if(fit.Width!=800||fit.Height!=450||fit.Y!=75)throw new Exception("Fit must preserve aspect");
   if(Movie.Target(120,1,2,180)!=144||Movie.Target(120,-10,1,180)!=0)throw new Exception("Playback position");
@@ -27,6 +37,7 @@ class StudioChecks{
   var dir=store.PhotoFolder("Test Hero");
   if(Path.GetFileName(dir)!="Screenshots" || store.List().Length!=1)throw new Exception("Gallery layout");
   using(var studio=new Studio(store,"",delegate{},delegate(string path){})){
+    if(!studio.Controls.OfType<LiveView>().Any()||!studio.Controls.Cast<Control>().Any(c=>c.Text=="Live camera"))throw new Exception("Live camera missing");
     studio.Sync(store,"","Test Hero");
     if(!studio.Controls.Cast<Control>().Any(c=>c.Text=="Play"))throw new Exception("Replay button");
   }

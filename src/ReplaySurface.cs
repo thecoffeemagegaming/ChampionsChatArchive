@@ -26,8 +26,22 @@ sealed class ReplaySurface : Control {
 
     protected override void OnMouseDown(MouseEventArgs e){drag=e.Location;Focus();}
     protected override void OnMouseMove(MouseEventArgs e){
-        if(e.Button!=MouseButtons.Left||zoom<=1)return;
-        dx+=e.X-drag.X;dy+=e.Y-drag.Y;drag=e.Location;Invalidate();
+        if(e.Button!=MouseButtons.Left||!Capture||!HasFrame)return;
+        Pan(e.X-drag.X,e.Y-drag.Y);
+        if(zoom>1)drag=e.Location;
+    }
+    internal Rectangle View {get{return BoundsFor(ClientSize,frame.Size,zoom,dx,dy);}}
+    internal void Pan(int x,int y){
+        if(!HasFrame)return;
+        if(zoom==1){
+            if(Math.Abs(x)+Math.Abs(y)<5)return;
+            zoom=1.25f;
+        }
+        dx+=x;dy+=y;
+        Rectangle view=View;
+        dx=view.Left-(Width-view.Width)/2;
+        dy=view.Top-(Height-view.Height)/2;
+        Invalidate();
     }
     internal static Rectangle BoundsFor(Size viewport,Size source,float zoom,float x,float y){
         double scale=Math.Min((double)viewport.Width/source.Width,(double)viewport.Height/source.Height)*zoom;
