@@ -9,6 +9,17 @@ using System.Diagnostics;
 using System.Threading;
 
 static class CaptureEngine {
+    internal static System.Drawing.Size Resolution(IEnumerable<string> lines){
+        int w=0,h=0;
+        foreach(var line in lines){
+            var m=Regex.Match(line,@"^\s*PrefEntry\s+GfxSettings\.Screen(Width|Height)\s+(\d{3,5})\s*$");
+            if(!m.Success)continue;
+            int value=int.Parse(m.Groups[2].Value);
+            if(m.Groups[1].Value=="Width")w=value;else h=value;
+        }
+        if(w<1280||h<720||w>7680||h>4320)return new System.Drawing.Size(1920,1080);
+        return new System.Drawing.Size(w,h);
+    }
     internal static string Camera(string line,int preset,decimal zoom,decimal pitch,decimal turn){
         if(preset==0)return line;
         var inv=CultureInfo.InvariantCulture;
@@ -73,11 +84,8 @@ static class CaptureEngine {
             string prefs=Path.Combine(game,"localdata","Gameprefs.Pref");
             var settings=new List<string>();
             if(File.Exists(prefs))settings.AddRange(File.ReadLines(prefs).Where(l=>Regex.IsMatch(l,@"^\s*PrefEntry GfxSettings\.[a-zA-Z0-9_]+ [a-zA-Z0-9. -]+$")&&!Regex.IsMatch(l,@"\.(ScreenHeight|ScreenWidth|Maximized|Fullscreen|CharacterDetailLevel) ")));
-            settings.AddRange(new[]{"\tPrefEntry GfxSettings.ScreenWidth 1440","\tPrefEntry GfxSettings.ScreenHeight 960","\tPrefEntry GfxSettings.Fullscreen 0","\tPrefEntry GfxSettings.Maximized 0","\tPrefEntry GfxSettings.CharacterDetailLevel 2","\tPrefEntry HasSetGamma 1"});
-            {
-                settings.RemoveAll(line=>line.Contains("GfxSettings.ScreenWidth")||line.Contains("GfxSettings.ScreenHeight"));
-                settings.Add("\tPrefEntry GfxSettings.ScreenWidth 960");settings.Add("\tPrefEntry GfxSettings.ScreenHeight 540");
-            }
+            var resolution=Resolution(File.Exists(prefs)?File.ReadLines(prefs):Enumerable.Empty<string>());
+            settings.AddRange(new[]{"\tPrefEntry GfxSettings.ScreenWidth "+resolution.Width,"\tPrefEntry GfxSettings.ScreenHeight "+resolution.Height,"\tPrefEntry GfxSettings.Fullscreen 0","\tPrefEntry GfxSettings.Maximized 0","\tPrefEntry GfxSettings.CharacterDetailLevel 2","\tPrefEntry HasSetGamma 1"});
             File.WriteAllLines(Path.Combine(d,"localdata","Gameprefs.Pref"),settings,new UTF8Encoding(false));
             token.ThrowIfCancellationRequested();
             report("Loading the recording…");

@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-// Only host the window of the isolated replay process created by CaptureEngine.
+// Host only the specific process launched for this session.
 sealed class LiveView : Panel {
     [DllImport("user32.dll")] static extern IntPtr SetParent(IntPtr child,IntPtr parent);
     [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr child);
@@ -38,6 +38,34 @@ sealed class LiveView : Panel {
     }
     [DllImport("user32.dll")]static extern bool GetClientRect(IntPtr h,out Rect rect);
     [DllImport("user32.dll")]static extern bool ClientToScreen(IntPtr h,ref Point p);
+    [DllImport("user32.dll")]static extern IntPtr SetFocus(IntPtr h);
+    [DllImport("user32.dll")]static extern IntPtr GetFocus();
+    public bool FreeCamera(){
+        if(!Attached||editorMode)return false;
+        SetFocus(child);
+        if(GetFocus()!=child||!Attached)return false;
+        // VK_F2, scan code 0x3C. Send only to the attached replay.
+        return PostMessage(child,0x100,(IntPtr)0x71,(IntPtr)0x003C0001)
+            && PostMessage(child,0x101,(IntPtr)0x71,(IntPtr)unchecked((int)0xC03C0001));
+    }
+    bool editorMode;
+    int oldStyle;
+    Rect previous;
+    public bool DockEditor(IntPtr window,int pid){
+        if(!GetWindowRect(window,out previous))return false;
+        oldStyle=GetWindowLong(window,-16);
+        editorMode=true;AutoScroll=true;
+        return Attach(window,pid);
+    }
+    public void ReleaseEditor(){
+        if(editorMode&&Attached){
+            SetParent(child,IntPtr.Zero);
+            if(GetParent(child)==host.Handle)throw new InvalidOperationException("Close Demolisher before leaving the editor.");
+            SetWindowLong(child,-16,oldStyle);
+            SetWindowPos(child,IntPtr.Zero,previous.left,previous.top,previous.right-previous.left,previous.bottom-previous.top,0x34);
+        }
+        ResetSurface();
+    }
     bool toolbar;
     public bool Toolbar { get{return toolbar;} set{toolbar=value;Fit();} }
     public bool Attached {get{return Owned()&&GetParent(child)==host.Handle;}}
@@ -46,6 +74,14 @@ sealed class LiveView : Panel {
         Rect client,outer;var origin=Point.Empty;
         if(!GetClientRect(child,out client)||!GetWindowRect(child,out outer)||!ClientToScreen(child,ref origin))return;
 
+        if(editorMode){
+            int w=previous.right-previous.left,h=previous.bottom-previous.top;
+            host.Size=new Size(w,h);
+            Point p=host.PointToScreen(Point.Empty);
+            if(outer.left!=p.X||outer.top!=p.Y||outer.right-outer.left!=w||outer.bottom-outer.top!=h)
+                SetWindowPos(child,IntPtr.Zero,0,0,w,h,0x4014);
+            return;
+        }
         int cut=toolbar?0:52;
         int left=origin.X-outer.left,top=origin.Y-outer.top;
         host.SetBounds(-left,-top-cut,Width+left,Height+top+cut);
@@ -66,7 +102,7 @@ internal static class Realtime {
     internal static void Run(string source,int seconds,LiveView panel,Action<string> report,System.Threading.CancellationToken token){
         CaptureEngine.Stage(report,token,System.IO.Path.GetTempPath(),root=>{
             System.IO.File.Copy(FileGuard.DemoSource(source),System.IO.Path.Combine(root,"demos","LiveView.demo"));
-            string args="-demo_play LiveView -windowed -freecam 1"+(seconds>0?" -demo_playbackStart "+seconds:"");
+            string args="-demo_play LiveView -windowed"+(seconds>0?" -demo_playbackStart "+seconds:"");
             var settings=new ProcessStartInfo(System.IO.Path.Combine(root,"GameClient.exe"),args){WorkingDirectory=root,UseShellExecute=false};
             using(var client=Process.Start(settings)){
                 IntPtr h=IntPtr.Zero;var wait=Stopwatch.StartNew();
@@ -77,7 +113,7 @@ internal static class Realtime {
                             client.Refresh();var window=client.MainWindowHandle;
                             if(window!=IntPtr.Zero && client.MainWindowTitle.StartsWith("Champions Online",StringComparison.OrdinalIgnoreCase)
                                && (bool)panel.Invoke(new Func<bool>(()=>panel.Attach(window,client.Id)))){
-                                h=window;report("Live camera connected. Click inside the scene to focus the camera.");
+                                h=window;report("Live camera connected. Click the scene and press F2. Move with WASD, Q up and Z down.");
                             }
                             if(wait.Elapsed.TotalSeconds>120)throw new Exception("The replay window could not be attached.");
                         }

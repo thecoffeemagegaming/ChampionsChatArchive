@@ -47,6 +47,7 @@ internal sealed class Movie {
         DirectoryPath=Path.Combine(root,"screenshots");
         string args="-demo_movie_save "+Shot+" -demo_playbackRange "+First+" "+Duration+" -demo_playback_fps "+FPS+" -maxInactiveFps 60 -windowed";
         var launch=new ProcessStartInfo(Path.Combine(root,"GameClient.exe"),args){WorkingDirectory=root,UseShellExecute=false,WindowStyle=ProcessWindowStyle.Hidden};
+        launch.EnvironmentVariables["__COMPAT_LAYER"]="HIGHDPIAWARE";
         using(var game=Process.Start(launch)){
             int oldest=0;var stall=Stopwatch.StartNew();
             try{

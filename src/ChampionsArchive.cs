@@ -295,7 +295,7 @@ partial class Library:Form{
   welcome.Click+=delegate{PasteWindow();};welcome.Cursor=Cursors.Hand;
   SetupUpdates();
   var player=ButtonAt("Demo player",291,21,139,OpenStudio);player.BackColor=Color.Teal;player.Anchor=right;
-  FormClosing+=delegate(object sender,FormClosingEventArgs e){if(studio!=null&&studio.Busy){studio.StopPlayback();e.Cancel=true;MessageBox.Show("Stopping playback and clearing the temporary copy. Close again after cleanup.");}};
+  FormClosing+=delegate(object sender,FormClosingEventArgs e){if(studio!=null&&studio.EditorOpen){e.Cancel=true;MessageBox.Show("Choose Return to player to detach Demolisher before closing.");return;}if(studio!=null&&studio.Busy){studio.StopPlayback();e.Cancel=true;MessageBox.Show("Stopping playback and clearing the temporary copy. Close again after cleanup.");}};
   var paste=ButtonAt("Paste chat",604,21,144,PasteWindow);paste.BackColor=gold;paste.ForeColor=BackColor;paste.Anchor=right;
   ButtonAt("Open demo",760,21,136,()=>Pick(false)).Anchor=right;
   ButtonAt("Open log",908,21,130,()=>Pick(true)).Anchor=right;

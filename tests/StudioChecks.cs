@@ -3,7 +3,35 @@ using System.Linq;
 using System.IO;
 using System.Windows.Forms;
 class StudioChecks{
+ sealed class KeyProbe:Form{
+    public int presses,releases;
+    protected override void WndProc(ref Message m){
+      if(m.WParam==(IntPtr)0x71){
+        if(m.Msg==0x100)presses++;
+        if(m.Msg==0x101)releases++;
+      }
+      base.WndProc(ref m);
+    }
+ }
  public static void Run(){
+  var native=CaptureEngine.Resolution(new[]{"  PrefEntry GfxSettings.ScreenHeight 1200","PrefEntry GfxSettings.ScreenWidth 1920"});
+  if(native.Width!=1920||native.Height!=1200||CaptureEngine.Resolution(new string[0]).Height!=1080)throw new Exception("Game resolution");
+  using(var host=new LiveView()){
+   if(host.FreeCamera()||host.Attached)throw new Exception("Unattached F2 routing");
+   using(var child=new Form()){
+    int pid=System.Diagnostics.Process.GetCurrentProcess().Id;
+    if(host.Attach(child.Handle,pid+1)||!host.DockEditor(child.Handle,pid)||!host.Attached||host.FreeCamera())throw new Exception("Editor isolation");
+    host.ReleaseEditor();
+    if(host.Attached)throw new Exception("Editor detach");
+   }
+  }
+  using(var host=new LiveView())
+  using(var probe=new KeyProbe()){
+    if(!host.Attach(probe.Handle,System.Diagnostics.Process.GetCurrentProcess().Id)||!host.FreeCamera())throw new Exception("F2 focus");
+    Application.DoEvents();
+    if(probe.presses!=1||probe.releases!=1)throw new Exception("F2 delivery");
+  }
+  Console.WriteLine("Resolution, editor attachment, detach, F2 delivery and isolation passed");
   using(var surface=new ReplaySurface()){
     surface.Size=new System.Drawing.Size(800,450);
     surface.SetFrame(new System.Drawing.Bitmap(800,450));

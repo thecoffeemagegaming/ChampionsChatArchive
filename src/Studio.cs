@@ -25,7 +25,42 @@ sealed class Studio:UserControl {
  readonly LiveView live=new LiveView();
  System.Threading.CancellationTokenSource liveStop;
  Button liveButton,tools,edit;
- bool editing;
+ bool editing,large;
+ Button free,restore;
+ LiveView docked;
+ Button undock;
+ void Header(bool show){
+  foreach(Control c in Controls)
+   if(c!=restore&&c!=undock&&c!=live&&c!=docked&&c.Top<60&&(c is Label||c is Button))c.Visible=show;
+ }
+ void Undock(){
+  if(docked==null)return;
+  docked.ReleaseEditor();docked.Dispose();docked=null;
+  undock.Dispose();undock=null;Header(true);UpdateControls();
+  if(!Busy&&photos==null)Sync(store,Selected,person.Text);
+ }
+ async Task Embed(Process editor){
+  for(int i=0;i<80&&!editor.HasExited;i++){
+   await Task.Delay(200);
+   if(IsDisposed||Busy||editor.HasExited||!Visible||expanded||photos!=null)return;
+   editor.Refresh();
+   if(editor.MainWindowHandle==IntPtr.Zero||editor.MainWindowTitle.IndexOf("Demolisher",StringComparison.OrdinalIgnoreCase)<0)continue;
+   docked=Add(new LiveView(),"",0,64,ClientSize.Width,ClientSize.Height-64);
+   docked.Anchor=surface.Anchor;
+   undock=Btn("Return to player",22,14,200,Undock);
+   undock.BringToFront();Header(false);
+   if(!docked.DockEditor(editor.MainWindowHandle,editor.Id))Undock();
+   return;
+  }
+ }
+ void CameraKey(){
+  note.Text=live.FreeCamera()?"F2 sent to replay. WASD moves, Q rises, Z descends. Press F2 again to return.":"Click in the loaded scene and press F2.";
+ }
+ void LargeLive(bool value){
+  large=value;restore.Visible=value;Header(!value);
+  live.Bounds=value?new Rectangle(0,60,Width,Height-60):surface.Bounds;
+  if(value){live.BringToFront();restore.BringToFront();}
+ }
  Label help;
  readonly List<Control> timeline=new List<Control>();
  Session session;
@@ -35,6 +70,7 @@ sealed class Studio:UserControl {
  double position;
  string[] photos;
  string Selected{get{return demos.SelectedIndex<0?"":files[demos.SelectedIndex];}}
+ internal bool EditorOpen{get{return docked!=null;}}
  internal bool Busy{get{return session!=null||liveStop!=null;}}
  internal void StopPlayback(){if(liveStop!=null){liveStop.Cancel();halt.Enabled=false;note.Text="Closing live camera…";return;}if(session!=null){closing=true;playing=false;tick.Stop();session.Close();note.Text="Closing renderer and clearing temporary files…";halt.Enabled=play.Enabled=apply.Enabled=false;}}
  internal void Sync(LogStore logs,string current,string character){
@@ -129,7 +165,7 @@ sealed class Studio:UserControl {
   foreach(var x in new[]{play,rewind,forward,halt})x.Anchor=bottom;
   Add(rate,"",397,612,103,30);rate.DropDownStyle=ComboBoxStyle.DropDownList;rate.FlatStyle=FlatStyle.Flat;rate.Anchor=bottom;
   rate.Items.AddRange(new[]{"0.25×","0.5×","1×","1.5×","2×","4×"});rate.SelectedIndex=2;
-  var fullView=Btn("Expand",507,608,76,()=>{if(surface.HasFrame)Expand();else note.Text="Play a recording or load a photo to expand the picture.";});fullView.Anchor=AnchorStyles.Right|AnchorStyles.Bottom;
+  var fullView=Btn("Expand",507,608,76,()=>{if(liveStop!=null)LargeLive(true);else if(surface.HasFrame)Expand();else note.Text="Play a recording or load a photo to expand the picture.";});fullView.Anchor=AnchorStyles.Right|AnchorStyles.Bottom;
   timeline.Add(fullView);
   foreach(var x in new[]{Btn("−",590,608,52,()=>surface.Zoom(-.25f)),Btn("Fit",650,608,74,surface.Fit),Btn("+",732,608,52,()=>surface.Zoom(.25f))}){timeline.Add(x);x.Anchor=AnchorStyles.Right|AnchorStyles.Bottom;}
   note=LabelAt("",23,660,760,65,muted,10,false);note.Anchor=bottom|AnchorStyles.Right;
@@ -149,6 +185,8 @@ sealed class Studio:UserControl {
   distance.Value=10;pitch.Value=9;preset.SelectedIndex=0;
   apply=Btn("Apply camera",830,315,144,()=>{if(!Busy)Start();else Request((int)position,playing);});apply.BackColor=Color.FromArgb(27,100,126);
   liveButton=Btn("Live camera",982,315,144,StartLive);liveButton.BackColor=mint;liveButton.ForeColor=ink;
+  free=Btn("Free cam · F2",982,315,144,CameraKey);free.BackColor=mint;free.ForeColor=ink;
+  restore=Btn("Restore view",18,12,195,()=>LargeLive(false));restore.Visible=false;
   tools=Btn("Show tools",830,315,144,()=>{live.Toolbar=!live.Toolbar;tools.Text=live.Toolbar?"Hide tools":"Show tools";});
   help=LabelAt("",830,357,295,48,muted,9,false);help.Anchor=right;
   edit=Btn("Edit in Demolisher",830,406,197,EditDemo);
@@ -168,7 +206,7 @@ sealed class Studio:UserControl {
  }
  static string Stamp(int frame){return TimeSpan.FromSeconds(frame/Movie.FPS).ToString(@"hh\:mm\:ss");}
  async void EditDemo(){
-  if(Busy||editing||photos!=null||length<1)return;
+  if(EditorOpen||Busy||editing||photos!=null||length<1)return;
   string source=Selected;
   try{
    string exe=DemoEditor.Choose(this);
@@ -182,7 +220,9 @@ sealed class Studio:UserControl {
    using(var editor=Process.Start(DemoEditor.LaunchInfo(exe,copy))){
     if(!Busy&&Selected==source&&photos==null)Sync(store,copy,person.Text);
     note.Text="Save in Demolisher, then click Refresh to see new versions marked [Edit].";
+    await Embed(editor);
     await Task.Run(()=>editor.WaitForExit());
+    if(!IsDisposed)Undock();
    }
    if(!IsDisposed&&!Busy&&photos==null&&Selected==copy){
     Sync(store,copy,person.Text);
@@ -192,7 +232,7 @@ sealed class Studio:UserControl {
   finally{editing=false;if(!IsDisposed)UpdateControls();}
  }
  async void StartLive(){
-  if(liveStop!=null||closing||length<1||photos!=null)return;
+  if(EditorOpen||liveStop!=null||closing||length<1||photos!=null)return;
   if(MessageBox.Show(this,"Open this trusted demo in live mode? This replaces timeline playback and uses about 10 GB of temporary space. A window may appear during loading.","Live camera",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
   int seconds=bar.Value/Movie.FPS;
   string source=Selected;
@@ -212,6 +252,7 @@ sealed class Studio:UserControl {
   }catch(OperationCanceledException){note.Text="Live camera stopped.";}
   catch(Exception e){note.Text=e.Message;}
   finally{
+   if(large)LargeLive(false);
    live.ResetSurface();surface.Visible=true;
    liveStop.Dispose();liveStop=null;UpdateControls();
   }
@@ -220,11 +261,13 @@ sealed class Studio:UserControl {
   edit.Enabled=!editing&&!Busy&&length>0&&photos==null;
   bool active=liveStop!=null;
   foreach(var c in timeline)c.Enabled=!active;
+  timeline[0].Enabled=true;
+  free.Visible=active;liveButton.Visible=!active;
   preset.Enabled=!active;
   distance.Enabled=pitch.Enabled=turn.Enabled=!active&&preset.SelectedIndex==3;
   tools.Visible=active;apply.Visible=!active;
   liveButton.Enabled=!active&&!closing&&photos==null&&length>0;
-  help.Text=active?"Click the scene. Try F2 and right-drag. Stop returns to the timeline.":"Live camera is experimental. Stop playback to edit a local copy.";
+  help.Text=active?"F2 toggles free camera. WASD moves, Q rises, Z descends. Expand for detail.":"Live camera is experimental. Stop playback to edit a local copy.";
   bool gallery=photos!=null;
   play.Enabled=!gallery&&length>0&&!closing;play.Text=playing?"Pause":"Play";
   halt.Enabled=Busy&&!closing;apply.Enabled=!gallery&&length>0&&!closing;
@@ -248,6 +291,8 @@ sealed class Studio:UserControl {
   else{surface.Dock=DockStyle.None;surface.Bounds=new Rectangle(22,95,ClientSize.Width-390,ClientSize.Height-301);surface.Anchor=AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Bottom;}
  }
  protected override bool ProcessCmdKey(ref Message msg,Keys key){
+  if(liveStop!=null&&key==Keys.F2){if((msg.LParam.ToInt64()&0x40000000)==0)CameraKey();return true;}
+  if(large&&key==Keys.Escape){LargeLive(false);return true;}
   if(liveStop==null&&(expanded||surface.Focused)){
    if(key==Keys.Escape&&expanded){Expand();return true;}
    if(key==Keys.Space&&play.Enabled){Toggle();return true;}
@@ -282,7 +327,7 @@ sealed class Studio:UserControl {
   surface.Fit();surface.SetFrame(null);surface.Waiting("Preparing "+preset.Text+" at "+Stamp(target)+"…");UpdateControls();clock.Restart();
  }
  async void Start(){
-  if(Busy||length<1||MessageBox.Show(this,"Play this trusted recording? A temporary copy of the installed game needs about 10 GB of free disk space. A window may flash during loading. The player shows silent rendered frames.","Prepare demo",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
+  if(EditorOpen||Busy||length<1||MessageBox.Show(this,"Play this trusted recording? A temporary copy of the installed game needs about 10 GB of free disk space. A window may flash during loading. The player shows silent rendered frames.","Prepare demo",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
   session=new Session();Request(bar.Value,true);tick.Start();
   try{await Task.Run(()=>session.Run());note.Text="Player stopped. Temporary files cleared.";}
   catch(OperationCanceledException){note.Text="Player stopped.";}

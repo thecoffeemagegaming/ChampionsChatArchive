@@ -1,10 +1,13 @@
-CHAMPION COMPANION 4.3.0    /    LOCAL PLAYER
+CHAMPION COMPANION 4.4.0    /    LOCAL PLAYER
 Choose Demo player. Pick a completed recording from the list or Browse.
-For interactive playback choose Live camera. Click in the scene and try
-F2 to toggle free camera, then try right-drag to look around (experimental). Show tools reveals
+For interactive playback choose Live camera. Click in the scene and press
+F2 or use Free cam. WASD moves, Q rises and Z descends. Press F2 again
+to follow the recording. Expand enlarges the live view. Show tools reveals
 the native replay controls. Stop returns to the original timeline position.
 Live camera does not transfer the new angle to the timeline or gallery.
 
+Timeline rendering requests the game resolution with a 1920 x 1080 fallback.
+Windows can limit actual output to the available window area.
 For the timeline and gallery press Play. A temporary game client renders silent JPEGs offscreen at a
 target of 12 frames per second. It needs the installed Steam version of
 Champions Online and about 10 GB of free space. Open only trusted demos.
@@ -28,7 +31,9 @@ Read demo chat opens the selected recording as text.
 DEMOLISHER 0009b (optional, separate download)
 Stop playback, choose a recording and click Edit in Demolisher.
 Confirm the editor location. Only the supplied 0009b build is recognized.
-The editor is unsigned and runs separately with your Windows permissions.
+The unsigned editor runs with your Windows permissions. Its main window
+docks inside the player when supported. Return to player detaches the
+editor without closing it. Dialogs may appear separately.
 Game recordings are copied to a new file. Reopening an [Edit] works in place.
 Keep the editor pointed at the local copy. Use Champion Companion for Play,
 Live camera and gallery capture. The edits folder has no game client.
