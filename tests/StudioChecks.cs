@@ -24,6 +24,21 @@ class StudioChecks{
   var a=new Movie{DirectoryPath="frames"};var b=new Movie{DirectoryPath="frames"};
   if(a.Frame(0)==b.Frame(0)||a.Frame(1)==a.Frame(0))throw new Exception("Camera reload reused frame keys");
   var folder=Directory.CreateDirectory(Path.Combine("work",Guid.NewGuid().ToString("N"))).FullName;
+  string project=Directory.CreateDirectory(Path.Combine(folder,"Local edits")).FullName;
+  string originalDemo=Path.Combine(folder,"Example hero.demo");
+  string data="StartTime 1\nEndTime 120\n";
+  File.WriteAllText(originalDemo,data);
+  string edit=DemoEditor.Prepare(project,originalDemo);
+  if(edit==originalDemo||File.ReadAllText(edit)!=data||!edit.Contains(@"\Live\demos\"))throw new Exception("Bad editor copy");
+  File.AppendAllText(edit,"changed");
+  if(DemoEditor.Prepare(project,edit)!=edit||File.ReadAllText(originalDemo)!=data)throw new Exception("Edit isolation");
+  if(DemoEditor.Prepare(project,originalDemo)==edit||DemoEditor.Edits(project).Length!=2)throw new Exception("Edit collision");
+  var launch=DemoEditor.LaunchInfo(Path.Combine(folder,"Demolisher.exe"),edit);
+  if(launch.UseShellExecute||launch.Arguments!="\""+edit.Replace('\\','/')+"\"")throw new Exception("Editor path");
+  bool rejected=false;
+  try{DemoEditor.Verify(originalDemo);}catch(IOException){rejected=true;}
+  if(!rejected)throw new Exception("Unexpected editor accepted");
+  Console.WriteLine("Demolisher copy, reopen, discovery, launch arguments and file verification passed");
   var source=Path.Combine(folder,"fixture.demo");
   var copy=Path.Combine(folder,"copy.demo");
   string sample="relativeCameraViews\n{\n\tTime 7.5\n\tPYR  0.1,  0,  0\n\tdist 24.366533\n}\nOther\n{\n\tdist 78\n}\n";
@@ -39,6 +54,7 @@ class StudioChecks{
   using(var studio=new Studio(store,"",delegate{},delegate(string path){})){
     if(!studio.Controls.OfType<LiveView>().Any()||!studio.Controls.Cast<Control>().Any(c=>c.Text=="Live camera"))throw new Exception("Live camera missing");
     studio.Sync(store,"","Test Hero");
+    if(!studio.Controls.Cast<Control>().Any(c=>c.Text=="Edit in Demolisher"))throw new Exception("Editor button");
     if(!studio.Controls.Cast<Control>().Any(c=>c.Text=="Play"))throw new Exception("Replay button");
   }
   Console.WriteLine("Camera calculations, studio controls and gallery separation passed");

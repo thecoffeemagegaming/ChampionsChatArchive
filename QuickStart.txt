@@ -1,4 +1,4 @@
-CHAMPION COMPANION 4.2.0    /    LOCAL PLAYER
+CHAMPION COMPANION 4.3.0    /    LOCAL PLAYER
 Choose Demo player. Pick a completed recording from the list or Browse.
 For interactive playback choose Live camera. Click in the scene and try
 F2 to toggle free camera, then try right-drag to look around (experimental). Show tools reveals
@@ -24,6 +24,18 @@ the diagnostic strip. Gallery saves keep the unzoomed frame.
 Stop clears the temporary files and unlocks recording selection and chats.
 If interrupted, a HeroStudio- folder may remain in Windows Temp.
 Read demo chat opens the selected recording as text.
+
+DEMOLISHER 0009b (optional, separate download)
+Stop playback, choose a recording and click Edit in Demolisher.
+Confirm the editor location. Only the supplied 0009b build is recognized.
+The editor is unsigned and runs separately with your Windows permissions.
+Game recordings are copied to a new file. Reopening an [Edit] works in place.
+Keep the editor pointed at the local copy. Use Champion Companion for Play,
+Live camera and gallery capture. The edits folder has no game client.
+Click Refresh after saving, or close the editor to refresh the selected copy.
+Pick [Edit] versions in Recording. Edits opens the folder in Explorer.
+Local copies persist and may contain private chat. Remove unneeded copies
+from %LOCALAPPDATA%\Champion Companion\Demolisher\Live\demos.
 
 CHOOSE YOUR LOGS FOLDER
 On first launch, use the default, browse to an existing dedicated folder,

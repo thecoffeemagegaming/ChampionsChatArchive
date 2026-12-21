@@ -24,7 +24,8 @@ sealed class Studio:UserControl {
  Button play,halt,apply,save,rewind,forward;
  readonly LiveView live=new LiveView();
  System.Threading.CancellationTokenSource liveStop;
- Button liveButton,tools;
+ Button liveButton,tools,edit;
+ bool editing;
  Label help;
  readonly List<Control> timeline=new List<Control>();
  Session session;
@@ -43,9 +44,12 @@ sealed class Studio:UserControl {
   try{
    demos.Items.Clear();files.Clear();person.Items.Clear();
    if(Directory.Exists(Demo.Folder))files.AddRange(new DirectoryInfo(Demo.Folder).GetFiles("*.demo").OrderByDescending(x=>x.LastWriteTime).Select(x=>x.FullName));
+   try{files.InsertRange(0,DemoEditor.Edits(DemoEditor.Root));}
+   catch(IOException){note.Text="Edits folder unavailable.";}
+   catch(UnauthorizedAccessException){note.Text="Edits folder unavailable.";}
    string desired=Path.GetExtension(current??"").Equals(".demo",StringComparison.OrdinalIgnoreCase)?current:previous;
    if(!string.IsNullOrEmpty(desired)&&File.Exists(desired)&&!files.Contains(desired))files.Insert(0,desired);
-   foreach(string f in files)demos.Items.Add(Path.GetFileName(f));
+   foreach(string f in files)demos.Items.Add((Path.GetDirectoryName(f)==DemoEditor.Folder(DemoEditor.Root)?"[Edit] ":"")+Path.GetFileName(f));
    if(files.Count>0)demos.SelectedIndex=Math.Max(0,files.IndexOf(desired));
    person.Items.AddRange(store.Characters());if(!string.IsNullOrWhiteSpace(character))person.Text=character;
   }finally{changing=false;}
@@ -146,7 +150,14 @@ sealed class Studio:UserControl {
   apply=Btn("Apply camera",830,315,144,()=>{if(!Busy)Start();else Request((int)position,playing);});apply.BackColor=Color.FromArgb(27,100,126);
   liveButton=Btn("Live camera",982,315,144,StartLive);liveButton.BackColor=mint;liveButton.ForeColor=ink;
   tools=Btn("Show tools",830,315,144,()=>{live.Toolbar=!live.Toolbar;tools.Text=live.Toolbar?"Hide tools":"Show tools";});
-  help=LabelAt("",830,365,295,76,muted,10,false);help.Anchor=right;
+  help=LabelAt("",830,357,295,48,muted,9,false);help.Anchor=right;
+  edit=Btn("Edit in Demolisher",830,406,197,EditDemo);
+  Btn("Edits",1035,406,91,delegate{
+   string folder=DemoEditor.Folder(DemoEditor.Root);
+   if(!Directory.Exists(folder)){note.Text="Open a recording in Demolisher to create your edits folder.";return;}
+   FileGuard.Destination(folder,"check",false);
+   Process.Start("explorer.exe","\""+folder+"\"");
+  });
   FieldLabel("SAVE UNDER CHARACTER",447);Combo(person,473,true);person.MaxLength=60;
   FieldLabel("PHOTO TITLE",523);Add(title,"",830,549,296,28);title.Anchor=right;title.MaxLength=90;
   save=Btn("Save frame to gallery",830,600,296,SavePhoto);save.BackColor=gold;save.ForeColor=ink;
@@ -156,6 +167,30 @@ sealed class Studio:UserControl {
   Sync(store,current,"");
  }
  static string Stamp(int frame){return TimeSpan.FromSeconds(frame/Movie.FPS).ToString(@"hh\:mm\:ss");}
+ async void EditDemo(){
+  if(Busy||editing||photos!=null||length<1)return;
+  string source=Selected;
+  try{
+   string exe=DemoEditor.Choose(this);
+   if(exe==null)return;
+   editing=true;UpdateControls();
+   note.Text="Preparing local edit…";
+   Directory.CreateDirectory(DemoEditor.Root);
+   string copy=await Task.Run(()=>DemoEditor.Prepare(DemoEditor.Root,source));
+   if(IsDisposed)return;
+   DemoEditor.Verify(exe);
+   using(var editor=Process.Start(DemoEditor.LaunchInfo(exe,copy))){
+    if(!Busy&&Selected==source&&photos==null)Sync(store,copy,person.Text);
+    note.Text="Save in Demolisher, then click Refresh to see new versions marked [Edit].";
+    await Task.Run(()=>editor.WaitForExit());
+   }
+   if(!IsDisposed&&!Busy&&photos==null&&Selected==copy){
+    Sync(store,copy,person.Text);
+    note.Text="Edits refreshed. Choose a saved version in Recording to play it or read its chat.";
+   }
+  }catch(Exception e){if(!IsDisposed)note.Text=e.Message;}
+  finally{editing=false;if(!IsDisposed)UpdateControls();}
+ }
  async void StartLive(){
   if(liveStop!=null||closing||length<1||photos!=null)return;
   if(MessageBox.Show(this,"Open this trusted demo in live mode? This replaces timeline playback and uses about 10 GB of temporary space. A window may appear during loading.","Live camera",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
@@ -182,13 +217,14 @@ sealed class Studio:UserControl {
   }
  }
  void UpdateControls(){
+  edit.Enabled=!editing&&!Busy&&length>0&&photos==null;
   bool active=liveStop!=null;
   foreach(var c in timeline)c.Enabled=!active;
   preset.Enabled=!active;
   distance.Enabled=pitch.Enabled=turn.Enabled=!active&&preset.SelectedIndex==3;
   tools.Visible=active;apply.Visible=!active;
   liveButton.Enabled=!active&&!closing&&photos==null&&length>0;
-  help.Text=active?"Click inside the scene. Try F2 to toggle free camera, then try right-drag. Stop returns to the timeline.":"Live camera opens an experimental replay. Apply camera reloads the timeline with the selected preset.";
+  help.Text=active?"Click the scene. Try F2 and right-drag. Stop returns to the timeline.":"Live camera is experimental. Stop playback to edit a local copy.";
   bool gallery=photos!=null;
   play.Enabled=!gallery&&length>0&&!closing;play.Text=playing?"Pause":"Play";
   halt.Enabled=Busy&&!closing;apply.Enabled=!gallery&&length>0&&!closing;
