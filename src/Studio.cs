@@ -27,7 +27,8 @@ sealed class Studio:UserControl {
  System.Threading.CancellationTokenSource liveStop;
  Button liveButton,tools,edit;
  bool editing,large;
- Button free,restore;
+ Button free,restore,largeShot,largeFree,largeTools;
+ Label transport;
  LiveView docked;
  Button undock;
  void Header(bool show){
@@ -58,9 +59,9 @@ sealed class Studio:UserControl {
   note.Text=live.FreeCamera()?"F2 sent to replay. WASD moves, Q rises, Z descends. Press F2 again to return.":"Click in the loaded scene and press F2.";
  }
  void LargeLive(bool value){
-  large=value;restore.Visible=value;Header(!value);
+  largeShot.Text="Screenshot";large=value;Header(!value);restore.Visible=largeShot.Visible=largeFree.Visible=largeTools.Visible=value;
   live.Bounds=value?new Rectangle(0,60,Width,Height-60):surface.Bounds;
-  if(value){live.BringToFront();restore.BringToFront();}
+  if(value){live.BringToFront();foreach(var b in new[]{restore,largeShot,largeFree,largeTools})b.BringToFront();}
  }
  Label help;
  readonly List<Control> timeline=new List<Control>();
@@ -98,10 +99,10 @@ sealed class Studio:UserControl {
   try{
    if(Selected=="")throw new IOException("Browse to a completed .demo file to begin.");
    length=Movie.Length(Selected);
-   note.Text="Ready. Click Play to prepare the scene. Scroll over the picture to zoom and drag to pan.";
+   note.Text="Play starts Live camera. Choose Timeline for frame-by-frame browsing and numeric camera presets.";
    title.Text=Path.GetFileNameWithoutExtension(Selected);
   }catch(Exception ex){note.Text=ex.Message;}
-  surface.Waiting(length>0?Path.GetFileName(Selected)+"\nPress Play to load the recording.":note.Text);
+  surface.Waiting(length>0?Path.GetFileName(Selected)+"\nPress Play for Live camera.":note.Text);
   bar.Maximum=Math.Max(1,length*fps-1);bar.Value=0;UpdateControls();
  }
  void Browse(){
@@ -169,6 +170,7 @@ sealed class Studio:UserControl {
   var fullView=Btn("Expand",507,608,76,()=>{if(liveStop!=null)LargeLive(true);else if(surface.HasFrame)Expand();else note.Text="Play a recording or load a photo to expand the picture.";});fullView.Anchor=AnchorStyles.Right|AnchorStyles.Bottom;
   timeline.Add(fullView);
   foreach(var x in new[]{Btn("−",590,608,52,()=>surface.Zoom(-.25f)),Btn("Fit",650,608,74,surface.Fit),Btn("+",732,608,52,()=>surface.Zoom(.25f))}){timeline.Add(x);x.Anchor=AnchorStyles.Right|AnchorStyles.Bottom;}
+  transport=LabelAt("",22,566,762,35,mint,10,true);transport.Anchor=bottom|AnchorStyles.Right;transport.Visible=false;
   note=LabelAt("",23,660,760,65,muted,10,false);note.Anchor=bottom|AnchorStyles.Right;
   FieldLabel("RECORDING",96);Combo(demos,121,false);locked.Add(demos);
   demos.SelectedIndexChanged+=delegate{SelectFile();};
@@ -196,10 +198,18 @@ sealed class Studio:UserControl {
   };
   distance.Value=10;pitch.Value=9;preset.SelectedIndex=0;
   apply=Btn("Apply camera",830,315,144,()=>{if(!Busy)Start();else Request((int)position,playing);});apply.BackColor=Color.FromArgb(27,100,126);
-  liveButton=Btn("Live camera",982,315,144,StartLive);liveButton.BackColor=mint;liveButton.ForeColor=ink;
+  liveButton=Btn("Timeline",982,315,144,()=>{if(session!=null)StartLive();else Start();});liveButton.BackColor=mint;liveButton.ForeColor=ink;
   free=Btn("Free cam · F2",982,315,144,CameraKey);free.BackColor=mint;free.ForeColor=ink;
   restore=Btn("Restore view",18,12,195,()=>LargeLive(false));restore.Visible=false;
-  tools=Btn("Show tools",830,315,144,()=>{live.Toolbar=!live.Toolbar;tools.Text=live.Toolbar?"Hide tools":"Show tools";});
+  tools=Btn("Hide tools",830,315,144,ToggleTools);
+  largeTools=Btn("Hide tools",225,12,142,ToggleTools);
+  largeFree=Btn("Free cam · F2",379,12,155,CameraKey);
+  largeShot=Btn("Screenshot",546,12,170,SavePhoto);
+  largeShot.Visible=largeFree.Visible=largeTools.Visible=false;
+  var feedback=new Timer{Interval=1400};
+  feedback.Tick+=delegate{largeShot.Text="Screenshot";feedback.Stop();};
+  largeShot.TextChanged+=delegate{if(largeShot.Text=="Saved!"){feedback.Stop();feedback.Start();}};
+  Disposed+=delegate{feedback.Dispose();};
   help=LabelAt("",830,357,295,48,muted,9,false);help.Anchor=right;
   edit=Btn("Edit in Demolisher",830,406,197,EditDemo);
   Btn("Edits",1035,406,91,delegate{
@@ -244,23 +254,31 @@ sealed class Studio:UserControl {
   }catch(Exception e){if(!IsDisposed)note.Text=e.Message;}
   finally{editing=false;if(!IsDisposed)UpdateControls();}
  }
+ void ToggleTools(){
+  live.Toolbar=!live.Toolbar;
+  UpdateTools();
+ }
+ void UpdateTools(){
+  tools.Text=largeTools.Text=live.Toolbar?"Hide tools":"Show tools";
+  transport.Text=live.Toolbar?"Top left    |    Rewind to start     Play     Pause     Slower     Faster":"Show tools for playback controls. Click in the scene and press F2 for free camera.";
+ }
  async void StartLive(){
   if(EditorOpen||liveStop!=null||closing||length<1||photos!=null)return;
-  if(MessageBox.Show(this,"Open this trusted demo in live mode? This replaces timeline playback and uses about 10 GB of temporary space. Game archives are reused until you exit. A window may appear during loading.","Live camera",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
+  if(MessageBox.Show(this,"Open this trusted demo in live mode? Live camera uses about 10 GB of temporary space. Game archives are reused until you exit. A window may appear during loading.","Live camera",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
   int seconds=bar.Value/fps;
   string source=Selected;
   if(session!=null)StopPlayback();
   liveStop=new System.Threading.CancellationTokenSource();
   var token=liveStop.Token;
   try{
-   live.Toolbar=false;tools.Text="Show tools";
+   live.Toolbar=true;UpdateTools();
    UpdateControls();
    while(session!=null)await Task.Delay(100,token);
    token.ThrowIfCancellationRequested();
    surface.Visible=false;live.Visible=true;live.BringToFront();
    var handle=live.Handle;
    note.Text="Preparing live camera…";
-   await Task.Run(()=>Realtime.Run(source,seconds,live,s=>Invoke(new Action(()=>note.Text=s)),token));
+   await Task.Run(()=>Realtime.Run(source,seconds,live,s=>Invoke(new Action(()=>{note.Text=s;UpdateControls();})),token));
    note.Text="Live replay ended.";
   }catch(OperationCanceledException){note.Text="Live camera stopped.";}
   catch(Exception e){note.Text=e.Message;}
@@ -273,26 +291,34 @@ sealed class Studio:UserControl {
  void UpdateControls(){
   edit.Enabled=!editing&&!Busy&&length>0&&photos==null;
   bool active=liveStop!=null;
+  bool ready=active&&live.Attached&&!liveStop.IsCancellationRequested;
+  foreach(var c in new Control[]{bar,play,rewind,forward,rate})c.Visible=!active;
+  foreach(var c in timeline.Skip(1))c.Visible=!active;
+  transport.Visible=active;
+  free.Enabled=tools.Enabled=largeFree.Enabled=largeShot.Enabled=largeTools.Enabled=ready;
+  save.Text=active?"Save live screenshot":"Save frame to gallery";
+  liveButton.Text=session==null?"Timeline":"Live camera";
   foreach(var c in timeline)c.Enabled=!active;
-  timeline[0].Enabled=true;
+  timeline[0].Enabled=!active||ready;
   free.Visible=active;liveButton.Visible=!active;
   fast.Enabled=!Busy&&photos==null;
   preset.Enabled=!active;
   distance.Enabled=pitch.Enabled=turn.Enabled=!active&&preset.SelectedIndex==3;
   tools.Visible=active;apply.Visible=!active;
   liveButton.Enabled=!active&&!closing&&photos==null&&length>0;
-  help.Text=active?"F2 toggles free camera. WASD moves, Q rises, Z descends. Expand for detail.":"Live camera is experimental. Stop playback to edit a local copy.";
+  help.Text=active?"F2 toggles free camera. WASD moves, Q rises, Z descends. Expand for detail.":"Play opens Live camera. Timeline uses the camera preset and preview settings.";
   bool gallery=photos!=null;
   play.Enabled=!gallery&&length>0&&!closing;play.Text=playing?"Pause":"Play";
   halt.Enabled=Busy&&!closing;apply.Enabled=!gallery&&length>0&&!closing;
   rewind.Enabled=forward.Enabled=gallery?photos.Length>1:length>0;
   rewind.Text=gallery?"Prev":"−10 s";forward.Text=gallery?"Next":"+10 s";
-  bar.Enabled=gallery||length>0;rate.Enabled=!gallery;
+  bar.Enabled=gallery||length>0;rate.Enabled=!gallery;rate.Visible=session!=null&&!active;
   save.Enabled=surface.HasFrame;
   foreach(var c in locked)c.Enabled=!Busy;
   caption.Text=gallery?Path.GetFileName(photos[bar.Value]):Path.GetFileName(Selected)+(session!=null&&session.Current!=null?"    •    "+preset.Items[session.Current.Mode].ToString():"");
   if(active){
-   play.Enabled=rewind.Enabled=forward.Enabled=bar.Enabled=rate.Enabled=save.Enabled=false;
+   play.Enabled=rewind.Enabled=forward.Enabled=bar.Enabled=rate.Enabled=false;
+   save.Enabled=ready;
    halt.Enabled=!liveStop.IsCancellationRequested;
    count.Text="LIVE CAMERA";return;
   }
@@ -316,7 +342,8 @@ sealed class Studio:UserControl {
   return base.ProcessCmdKey(ref msg,key);
  }
  void Toggle(){
-  if(!Busy){Start();return;}
+  if(liveStop!=null)return;
+  if(!Busy){StartLive();return;}
   if(clip.Ended&&clip.Ready==0){Request((int)position,true);return;}
   if(!playing&&clip.Ended&&clip.Ready>0&&index==clip.Ready-1){Seek(0);}
   playing=!playing;clock.Restart();UpdateControls();
@@ -387,6 +414,26 @@ sealed class Studio:UserControl {
   }catch(Exception e){playing=false;note.Text=e.Message;UpdateControls();}
  }
  void SavePhoto(){
+  if(liveStop!=null){
+   try{
+   if(string.IsNullOrWhiteSpace(person.Text)){
+    if(large)LargeLive(false);
+    note.Text="Enter a character name before saving a screenshot.";person.Focus();return;
+   }
+   string name=LogStore.Validate(title.Text,90)+"-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".jpg";
+   string target=Path.Combine(store.PhotoFolder(person.Text),name);
+   using(var image=live.Snapshot())
+   using(var output=new FileStream(target,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+    image.Save(output,System.Drawing.Imaging.ImageFormat.Jpeg);
+   if(!person.Items.Contains(person.Text.Trim()))person.Items.Add(person.Text.Trim());
+   note.Text="Saved "+target;
+   if(large)largeShot.Text="Saved!";
+   return;
+   }catch(Exception error){
+    if(large)LargeLive(false);
+    note.Text=error.Message;return;
+   }
+  }
   playing=false;UpdateControls();
   var stem=LogStore.Validate(title.Text,90);
   string suffix=photos==null?"-"+Stamp(bar.Value).Replace(':','-')+"-"+(bar.Value%fps).ToString("D2"):"";

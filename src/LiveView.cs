@@ -6,8 +6,9 @@ using System.Windows.Forms;
 
 // Host only the specific process launched for this session.
 sealed class LiveView : Panel {
-    [DllImport("user32.dll")] static extern IntPtr SetParent(IntPtr child,IntPtr parent);
-    [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr child);
+    [DllImport("user32.dll",SetLastError=true)] static extern IntPtr SetParent(IntPtr child,IntPtr parent);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr child,uint kind);
+    static IntPtr GetParent(IntPtr window){return GetAncestor(window,1);}
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h,int index);
     [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h,int index,int style);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int width,int height,int flags);
@@ -31,9 +32,17 @@ sealed class LiveView : Panel {
         if(child==window && Owned() && GetParent(window)==host.Handle)return true;
         Visible=true;BringToFront();
         int style=GetWindowLong(window,-16);
+        IntPtr parent=host.Handle;
         SetWindowLong(window,-16,(style & ~unchecked((int)0x80CF0000))|0x40000000);
-        SetParent(window,host.Handle);
-        if(GetParent(window)!=host.Handle){SetWindowLong(window,-16,style);Visible=false;return false;}
+        SetParent(window,parent);
+        int error=Marshal.GetLastWin32Error();
+        if(GetParent(window)!=parent){
+            SetWindowLong(window,-16,style);
+            Visible=false;
+            if(editorMode)return false;
+            throw new InvalidOperationException("Could not dock live replay (Windows "+error+").");
+        }
+        SetWindowLong(window,-16,(style & ~unchecked((int)0x80CF0000))|0x40000000);
         child=window;processId=id;Fit();watch.Start();return true;
     }
     [DllImport("user32.dll")]static extern bool GetClientRect(IntPtr h,out Rect rect);
@@ -47,6 +56,32 @@ sealed class LiveView : Panel {
         // VK_F2, scan code 0x3C. Send only to the attached replay.
         return PostMessage(child,0x100,(IntPtr)0x71,(IntPtr)0x003C0001)
             && PostMessage(child,0x101,(IntPtr)0x71,(IntPtr)unchecked((int)0xC03C0001));
+    }
+    [DllImport("user32.dll")]static extern bool PrintWindow(IntPtr h,IntPtr dc,uint flags);
+    internal static bool HasPicture(Bitmap image){
+        int lo=765,hi=0;
+        for(int y=10;y<image.Height;y+=13)
+         for(int x=10;x<image.Width;x+=13){
+            var p=image.GetPixel(x,y);
+            int light=p.R+p.G+p.B;
+            lo=Math.Min(lo,light);hi=Math.Max(hi,light);
+         }
+        return hi-lo>12;
+    }
+    internal Bitmap Snapshot(){
+        Rect bounds;
+        if(!Attached||editorMode||!GetClientRect(child,out bounds)||bounds.right<100||bounds.bottom<100)
+            throw new InvalidOperationException("Wait for the live scene to load.");
+        using(var image=new Bitmap(bounds.right,bounds.bottom,System.Drawing.Imaging.PixelFormat.Format24bppRgb)){
+            using(var g=Graphics.FromImage(image)){
+                IntPtr dc=g.GetHdc();
+                try{PrintWindow(child,dc,3);}finally{g.ReleaseHdc(dc);}
+            }
+            var frame=image.Clone(new Rectangle(0,52,image.Width,image.Height-52),image.PixelFormat);
+            if(HasPicture(frame))return frame;
+            frame.Dispose();
+        }
+        throw new InvalidOperationException("Wait for the scene to finish loading, then try Screenshot again.");
     }
     bool editorMode;
     int oldStyle;

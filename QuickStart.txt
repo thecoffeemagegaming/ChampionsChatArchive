@@ -1,12 +1,16 @@
-﻿CHAMPION COMPANION 4.5.0    /    LOCAL PLAYER
-Choose Demo player. Pick a completed recording from the list or Browse.
-For interactive playback choose Live camera. Click in the scene and press
-F2 or use Free cam. WASD moves, Q rises and Z descends. Press F2 again
-to follow the recording. Expand enlarges the live view. Show tools reveals
-the native replay controls. Stop returns to the original timeline position.
-Live camera does not transfer the new angle to the timeline or gallery.
+CHAMPION COMPANION 4.6.0    /    LIVE CAMERA
+Choose Demo player and select a trusted recording. Play starts Live camera.
+The five buttons at the top left are restart from the beginning, play,
+pause, slower and faster. Hide tools clears the view. Show tools restores
+the controls. Click the scene and press F2 to detach or return the camera.
+Use WASD to move, Q to rise and Z to descend. Pause to frame a still.
+Enter a character and photo title, then choose Save live screenshot.
+Expand keeps Screenshot and Free cam available above the scene.
+Stop closes live playback. Live camera changes do not alter the recording.
 
-For fewer, smaller frames, tick Light preview before Play. Timeline frames and gallery
+TIMELINE
+Choose Timeline for precise jumps, buffered frames and numeric presets.
+For fewer, smaller frames, tick Light preview before Timeline. Timeline frames and gallery
 saves then use up to 1280 x 800. Sampling 3 frames per second reduces
 file count and makes motion less smooth. Speed varies by scene. Stop and uncheck to return
 to full resolution at the same approximate time. Camera setup and game
@@ -14,7 +18,7 @@ startup still take time in both modes.
 Short forward seeks wait for frames arriving within four seconds of video.
 Full-detail timeline rendering requests the game resolution with a 1920 x 1080 fallback.
 Windows can limit actual output to the available window area.
-For the timeline and gallery press Play. A temporary game client renders silent JPEGs offscreen at a
+A temporary game client renders silent JPEGs offscreen at a
 target of 12 frames per second in full detail. It needs the installed Steam version of
 Champions Online and about 10 GB of free space. Open only trusted demos.
 The first scene can take a minute or longer. The game may flash on screen.

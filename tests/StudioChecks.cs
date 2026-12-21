@@ -88,7 +88,8 @@ class StudioChecks{
   var dir=store.PhotoFolder("Test Hero");
   if(Path.GetFileName(dir)!="Screenshots" || store.List().Length!=1)throw new Exception("Gallery layout");
   using(var studio=new Studio(store,"",delegate{},delegate(string path){})){
-    if(!studio.Controls.OfType<LiveView>().Any()||!studio.Controls.Cast<Control>().Any(c=>c.Text=="Live camera"))throw new Exception("Live camera missing");
+    if(!studio.Controls.OfType<LiveView>().Any()||!studio.Controls.Cast<Control>().Any(c=>c.Text=="Timeline"))throw new Exception("Timeline alternative missing");
+    if(!studio.Controls.Cast<Control>().Any(c=>c.Text=="Screenshot")||!studio.Controls.Cast<Control>().Any(c=>c.Text=="Free cam · F2"))throw new Exception("Live controls missing");
     studio.Sync(store,"","Test Hero");
     var toggle=studio.Controls.OfType<CheckBox>().Single(c=>c.Text=="Light preview");
     var bar=studio.Controls.OfType<TrackBar>().Single();
