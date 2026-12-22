@@ -22,6 +22,13 @@ class StudioChecks{
   int plain=LiveView.ReplayStyle(0x10CF0000);
   if((plain&0x00CF0000)!=0||(plain&0x10000000)==0||LiveView.ReplayStyle(plain)!=plain)throw new Exception("Replay title bar returned");
   Console.WriteLine("Live player margins and title bar removal passed");
+  foreach(bool silent in new[]{false,true}){
+    string live=Realtime.Arguments(15,silent);
+    string timeline=new Movie{Silent=silent,First=15,Duration=120}.Arguments();
+    if(live.Contains("-noaudio")!=silent||timeline.Contains("-noaudio")!=silent||!live.Contains("-demo_playbackStart 15")||!timeline.Contains("-demo_playbackRange 15 120"))
+        throw new Exception("Replay audio preference");
+  }
+  Console.WriteLine("Live and timeline audio options passed");
   var native=CaptureEngine.Resolution(new[]{"  PrefEntry GfxSettings.ScreenHeight 1200","PrefEntry GfxSettings.ScreenWidth 1920"});
   if(native.Width!=1920||native.Height!=1200||CaptureEngine.Resolution(new string[0]).Height!=1080)throw new Exception("Game resolution");
   using(var host=new LiveView()){
@@ -117,6 +124,7 @@ class StudioChecks{
     if(!studio.Controls.Cast<Control>().Any(c=>c.Text=="Screenshot")||!studio.Controls.Cast<Control>().Any(c=>c.Text=="Free cam · F2"))throw new Exception("Live controls missing");
     studio.Sync(store,"","Test Hero");
     if(!studio.Controls.OfType<CheckBox>().Single(c=>c.Text=="Direct mouse").Checked)throw new Exception("Direct mouse default");
+    if(!studio.Controls.OfType<CheckBox>().Any(c=>c.Text=="Disable sound"))throw new Exception("Replay audio control");
     var toggle=studio.Controls.OfType<CheckBox>().Single(c=>c.Text=="Light preview");
     var bar=studio.Controls.OfType<TrackBar>().Single();
     if(toggle.Checked)throw new Exception("Full detail default");

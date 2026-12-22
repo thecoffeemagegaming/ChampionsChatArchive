@@ -1,5 +1,8 @@
-CHAMPION COMPANION 4.8.1    /    LIVE CAMERA
+CHAMPION COMPANION 4.8.2    /    LIVE CAMERA
 Choose Demo player and select a trusted recording. Play starts Live camera.
+Check Disable sound before starting a replay to silence the temporary player.
+Stop playback to change the setting. Your choice is remembered locally for
+Live camera and Timeline, including pop-out and full-screen views.
 The five buttons at the top left are restart from the beginning, play,
 pause, slower and faster. Hide tools clears the view. Show tools restores
 the controls. Click the scene and press F2 to detach or return the camera.

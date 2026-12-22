@@ -14,6 +14,7 @@ sealed class Studio:UserControl {
  readonly NumericUpDown distance=new NumericUpDown(),pitch=new NumericUpDown(),turn=new NumericUpDown();
  readonly TextBox title=new TextBox();
  readonly CheckBox fast=new CheckBox();
+ readonly CheckBox silent=new CheckBox();
  readonly CheckBox direct=new CheckBox{Checked=true};
  readonly TrackBar bar=new TrackBar();
  readonly Timer tick=new Timer{Interval=28};
@@ -202,7 +203,16 @@ sealed class Studio:UserControl {
   pop=Btn("Pop out",594,608,190,PopOut);pop.Anchor=AnchorStyles.Right|AnchorStyles.Bottom;pop.Visible=false;pop.BackColor=mint;pop.ForeColor=ink;
   foreach(var x in new[]{Btn("−",590,608,52,()=>surface.Zoom(-.25f)),Btn("Fit",650,608,74,surface.Fit),Btn("+",732,608,52,()=>surface.Zoom(.25f))}){timeline.Add(x);x.Anchor=AnchorStyles.Right|AnchorStyles.Bottom;}
   transport=LabelAt("",22,566,762,35,mint,10,true);transport.Anchor=bottom|AnchorStyles.Right;transport.Visible=false;
-  note=LabelAt("",23,660,760,65,muted,10,false);note.Anchor=bottom|AnchorStyles.Right;
+  note=LabelAt("",187,660,596,65,muted,10,false);note.Anchor=bottom|AnchorStyles.Right;
+  const string settings=@"HKEY_CURRENT_USER\Software\ChampionsChatArchive\Preferences";
+  Add(silent,"Disable sound",22,654,155,34);silent.Anchor=bottom;silent.BackColor=ink;
+  try{silent.Checked=object.Equals(Microsoft.Win32.Registry.GetValue(settings,"ReplaySilent",0),1);}
+  catch(System.Security.SecurityException){}catch(UnauthorizedAccessException){}catch(IOException){}
+  silent.CheckedChanged+=delegate{
+   note.Text=silent.Checked?"Sound disabled for Live camera and Timeline.":"Replay sound enabled.";
+   try{Microsoft.Win32.Registry.SetValue(settings,"ReplaySilent",silent.Checked?1:0,Microsoft.Win32.RegistryValueKind.DWord);}
+   catch(Exception){note.Text+=" This choice could not be saved for next time.";}
+  };
   FieldLabel("RECORDING",96);Combo(demos,121,false);locked.Add(demos);
   demos.SelectedIndexChanged+=delegate{SelectFile();};
   b=Btn("Browse",951,87,82,Browse);b.Height=27;locked.Add(b);
@@ -304,6 +314,7 @@ sealed class Studio:UserControl {
   liveStop=new System.Threading.CancellationTokenSource();
   var token=liveStop.Token;
   try{
+   live.Silent=silent.Checked;
    live.DirectMouse=direct.Checked;
    live.Toolbar=true;UpdateTools();
    UpdateControls();
@@ -339,6 +350,8 @@ sealed class Studio:UserControl {
   foreach(var c in timeline)c.Enabled=!active;
   timeline[0].Enabled=!active||(ready&&popup==null);
   free.Visible=active;liveButton.Visible=!active;
+  silent.Enabled=!Busy&&photos==null;
+  silent.Text=Busy?(silent.Checked?"Sound off":"Sound on"):"Disable sound";
   direct.Visible=!Busy&&photos==null;
   fast.Enabled=!Busy&&photos==null;
   preset.Enabled=!active;
@@ -410,7 +423,7 @@ sealed class Studio:UserControl {
  void Request(int target,bool run){
   target=Math.Max(0,Math.Min(target,bar.Maximum));
   int sec=target/fps;
-  clip=new Movie{First=sec,Duration=length,FrameRate=fps};
+  clip=new Movie{First=sec,Duration=length,FrameRate=fps,Silent=silent.Checked};
   session.Request(new Session.Job{Source=Selected,Mode=preset.SelectedIndex,Distance=distance.Value,Pitch=pitch.Value,Yaw=turn.Value,Clip=clip});
   playing=run;index=-1;offset=sec*fps;position=target;bar.Value=target;
   surface.Fit();surface.SetFrame(null);surface.Waiting("Preparing "+preset.Text+" at "+Stamp(target)+"…");UpdateControls();clock.Restart();

@@ -11,6 +11,7 @@ internal sealed class Movie {
     public const int FPS=12;
     internal const int PreviewFPS=3;
     internal int FrameRate=FPS;
+    internal bool Silent;
     internal volatile int Ready,Requested,Position;
     internal int First;
     internal volatile string Status="Preparing the recording…";
@@ -49,9 +50,10 @@ internal sealed class Movie {
         int left=GetSystemMetrics(76);
         if(r.Right>left)SetWindowPos(h,new IntPtr(1),left-Math.Max(4096,r.Right-r.Left+64),0,0,0,0x4011);
     }
+    internal string Arguments(){return "-demo_movie_save "+Shot+" -demo_playbackRange "+First+" "+Duration+" -demo_playback_fps "+FrameRate+" -maxInactiveFps 60 -windowed"+Realtime.AudioOption(Silent);}
     internal void Produce(string root,CancellationToken token){
         DirectoryPath=Path.Combine(root,"screenshots");
-        string args="-demo_movie_save "+Shot+" -demo_playbackRange "+First+" "+Duration+" -demo_playback_fps "+FrameRate+" -maxInactiveFps 60 -windowed";
+        string args=Arguments();
         var launch=new ProcessStartInfo(Path.Combine(root,"GameClient.exe"),args){WorkingDirectory=root,UseShellExecute=false,WindowStyle=ProcessWindowStyle.Hidden};
         launch.EnvironmentVariables["__COMPAT_LAYER"]="HIGHDPIAWARE";
         using(var game=Process.Start(launch)){

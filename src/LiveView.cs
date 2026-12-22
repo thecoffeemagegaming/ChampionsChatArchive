@@ -28,6 +28,7 @@ sealed class LiveView : Panel {
     [DllImport("gdi32.dll")]static extern IntPtr CreateRectRgn(int left,int top,int right,int bottom);
     [DllImport("gdi32.dll")]static extern bool DeleteObject(IntPtr item);
     internal bool DirectMouse=true;
+    internal bool Silent;
     Form owner;
     Rectangle clip;
     void Follow(object sender,EventArgs e){Fit();}
@@ -220,10 +221,14 @@ sealed class LiveView : Panel {
 }
 
 internal static class Realtime {
+    internal static string AudioOption(bool silent){return silent?" -noaudio":"";}
+    internal static string Arguments(int seconds,bool silent){
+        return "-demo_play LiveView -windowed"+(seconds>0?" -demo_playbackStart "+seconds:"")+AudioOption(silent);
+    }
     internal static void Run(string source,int seconds,LiveView panel,Action<string> report,System.Threading.CancellationToken token){
         CaptureEngine.Stage(report,token,System.IO.Path.GetTempPath(),root=>{
             System.IO.File.Copy(FileGuard.DemoSource(source),System.IO.Path.Combine(root,"demos","LiveView.demo"));
-            string args="-demo_play LiveView -windowed"+(seconds>0?" -demo_playbackStart "+seconds:"");
+            string args=Arguments(seconds,panel.Silent);
             var settings=new ProcessStartInfo(System.IO.Path.Combine(root,"GameClient.exe"),args){WorkingDirectory=root,UseShellExecute=false};
             using(var client=Process.Start(settings)){
                 IntPtr h=IntPtr.Zero;var wait=Stopwatch.StartNew();
