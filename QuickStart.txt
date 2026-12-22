@@ -1,4 +1,4 @@
-CHAMPION COMPANION 4.7.0    /    LIVE CAMERA
+CHAMPION COMPANION 4.8.0    /    LIVE CAMERA
 Choose Demo player and select a trusted recording. Play starts Live camera.
 The five buttons at the top left are restart from the beginning, play,
 pause, slower and faster. Hide tools clears the view. Show tools restores
@@ -8,7 +8,11 @@ follows the player. Try holding the right mouse button and moving the mouse
 after F2. Stop and uncheck Direct mouse before Play for the old embedded mode.
 Use WASD to move, Q to rise and Z to descend. Pause to frame a still.
 Enter a character and photo title, then choose Save live screenshot.
-Expand keeps Screenshot and Free cam available above the scene.
+Expand uses the main window. Pop out opens a resizable player that you can
+move to a second monitor. Click Full screen or press F11 in the pop-out
+to hide the controls and fill that display. Escape or F11 restores the window.
+Dock or close the pop-out to return to Companion without restarting.
+Set the character and title in Companion before using Screenshot.
 Stop closes live playback. Live camera changes do not alter the recording.
 
 TIMELINE

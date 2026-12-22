@@ -38,10 +38,16 @@ class StudioChecks{
     int pid=System.Diagnostics.Process.GetCurrentProcess().Id;
     if(host.AttachReplay(probe.Handle,pid+1)||!host.AttachReplay(probe.Handle,pid)||!host.NativeInput)
         throw new Exception("Direct mouse owner");
+    using(var detached=new Form()){
+     host.MoveView(detached,new System.Drawing.Rectangle(0,52,900,528));
+     if(host.Parent!=detached||!host.NativeInput||host.Width!=900)throw new Exception("Pop-out lost the replay");
+     host.MoveView(owner,new System.Drawing.Rectangle(10,81,785,518));
+     if(host.Parent!=owner||!host.NativeInput||host.Height!=518)throw new Exception("Dock lost the replay");
+    }
     host.ResetSurface();
     if(host.Attached||host.NativeInput)throw new Exception("Direct mouse reset");
   }
-  Console.WriteLine("Direct mouse owner and reset passed");
+  Console.WriteLine("Direct mouse owner, pop-out, dock and reset passed");
   Console.WriteLine("Resolution, editor attachment, detach, F2 delivery and isolation passed");
   if(CaptureEngine.PreviewSize(native)!=new System.Drawing.Size(1280,800))throw new Exception("Light preview");
   var buffered=new Movie{Requested=15,Ready=100};

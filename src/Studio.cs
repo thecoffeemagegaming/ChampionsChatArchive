@@ -29,6 +29,29 @@ sealed class Studio:UserControl {
  Button liveButton,tools,edit;
  bool editing,large;
  Button free,restore,largeShot,largeFree,largeTools;
+ Button pop,largePop;
+ ReplayWindow popup;
+ Rectangle LiveArea{get{return new Rectangle(10,81,Width-367,Height-214);}}
+ void PopOut(){
+  if(popup!=null){DockReplay();return;}
+  if(!live.Attached)return;
+  if(large)LargeLive(false);
+  var win=new ReplayWindow(live,DockReplay,CameraKey,SavePhoto,ToggleTools);
+  try{
+   win.OpenAt(FindForm());
+   popup=win;
+   surface.SetFrame(null);surface.Waiting("Live camera is in the pop-out window. Click Dock to bring it back.");surface.Visible=true;
+   UpdateControls();
+  }catch{if(live.Parent!=win)win.Dispose();throw;}
+ }
+ void DockReplay(){
+  var win=popup;
+  if(win==null)return;
+  if(win.FullScreen)win.ToggleFull();
+  live.MoveView(this,LiveArea);
+  popup=null;surface.Visible=false;
+  win.Dispose();UpdateTools();UpdateControls();
+ }
  Label transport;
  LiveView docked;
  Button undock;
@@ -61,8 +84,8 @@ sealed class Studio:UserControl {
  }
  void LargeLive(bool value){
   largeShot.Text="Screenshot";large=value;Header(!value);restore.Visible=largeShot.Visible=largeFree.Visible=largeTools.Visible=value;
-  live.Bounds=value?new Rectangle(0,60,Width,Height-60):surface.Bounds;
-  if(value){live.BringToFront();foreach(var b in new[]{restore,largeShot,largeFree,largeTools})b.BringToFront();}
+  live.Bounds=value?new Rectangle(0,60,Width,Height-60):LiveArea;largePop.Visible=value;
+  if(value){live.BringToFront();foreach(var b in new[]{restore,largeShot,largeFree,largeTools,largePop})b.BringToFront();}
  }
  Label help;
  readonly List<Control> timeline=new List<Control>();
@@ -172,6 +195,7 @@ sealed class Studio:UserControl {
   rate.Items.AddRange(new[]{"0.25×","0.5×","1×","1.5×","2×","4×"});rate.SelectedIndex=2;
   var fullView=Btn("Expand",507,608,76,()=>{if(liveStop!=null)LargeLive(true);else if(surface.HasFrame)Expand();else note.Text="Play a recording or load a photo to expand the picture.";});fullView.Anchor=AnchorStyles.Right|AnchorStyles.Bottom;
   timeline.Add(fullView);
+  pop=Btn("Pop out",594,608,190,PopOut);pop.Anchor=AnchorStyles.Right|AnchorStyles.Bottom;pop.Visible=false;pop.BackColor=mint;pop.ForeColor=ink;
   foreach(var x in new[]{Btn("−",590,608,52,()=>surface.Zoom(-.25f)),Btn("Fit",650,608,74,surface.Fit),Btn("+",732,608,52,()=>surface.Zoom(.25f))}){timeline.Add(x);x.Anchor=AnchorStyles.Right|AnchorStyles.Bottom;}
   transport=LabelAt("",22,566,762,35,mint,10,true);transport.Anchor=bottom|AnchorStyles.Right;transport.Visible=false;
   note=LabelAt("",23,660,760,65,muted,10,false);note.Anchor=bottom|AnchorStyles.Right;
@@ -208,9 +232,10 @@ sealed class Studio:UserControl {
   largeTools=Btn("Hide tools",225,12,142,ToggleTools);
   largeFree=Btn("Free cam · F2",379,12,155,CameraKey);
   largeShot=Btn("Screenshot",546,12,170,SavePhoto);
+  largePop=Btn("Pop out",728,12,130,PopOut);largePop.Visible=false;
   largeShot.Visible=largeFree.Visible=largeTools.Visible=false;
   var feedback=new Timer{Interval=1400};
-  feedback.Tick+=delegate{largeShot.Text="Screenshot";feedback.Stop();};
+  feedback.Tick+=delegate{largeShot.Text="Screenshot";if(popup!=null)popup.Saved(false);feedback.Stop();};
   largeShot.TextChanged+=delegate{if(largeShot.Text=="Saved!"){feedback.Stop();feedback.Start();}};
   Disposed+=delegate{feedback.Dispose();};
   help=LabelAt("",830,357,295,48,muted,9,false);help.Anchor=right;
@@ -262,6 +287,7 @@ sealed class Studio:UserControl {
   UpdateTools();
  }
  void UpdateTools(){
+  if(popup!=null)popup.RefreshTools();
   tools.Text=largeTools.Text=live.Toolbar?"Hide tools":"Show tools";
   transport.Text=live.Toolbar?"Top left    |    Rewind to start     Play     Pause     Slower     Faster":"Show tools for playback controls. Click in the scene and press F2 for free camera.";
  }
@@ -279,7 +305,7 @@ sealed class Studio:UserControl {
    UpdateControls();
    while(session!=null)await Task.Delay(100,token);
    token.ThrowIfCancellationRequested();
-   surface.Visible=false;live.Visible=true;live.BringToFront();
+   live.Bounds=LiveArea;surface.Visible=false;live.Visible=true;live.BringToFront();
    var handle=live.Handle;
    note.Text="Preparing live camera…";
    await Task.Run(()=>Realtime.Run(source,seconds,live,s=>Invoke(new Action(()=>{note.Text=s;UpdateControls();})),token));
@@ -288,7 +314,8 @@ sealed class Studio:UserControl {
   catch(Exception e){note.Text=e.Message;}
   finally{
    if(large)LargeLive(false);
-   live.ResetSurface();surface.Visible=true;
+   live.ResetSurface();DockReplay();surface.Visible=true;
+   if(!surface.HasFrame)surface.Waiting("Press Play for Live camera.");
    liveStop.Dispose();liveStop=null;UpdateControls();
   }
  }
@@ -298,12 +325,15 @@ sealed class Studio:UserControl {
   bool ready=active&&live.Attached&&!liveStop.IsCancellationRequested;
   foreach(var c in new Control[]{bar,play,rewind,forward,rate})c.Visible=!active;
   foreach(var c in timeline.Skip(1))c.Visible=!active;
-  transport.Visible=active;
+  pop.Visible=active;pop.Enabled=largePop.Enabled=ready;
+  pop.Text=popup==null?"Pop out":"Dock player";
+  caption.Visible=count.Visible=!active||popup!=null;
+  transport.Visible=active&&popup!=null;
   free.Enabled=tools.Enabled=largeFree.Enabled=largeShot.Enabled=largeTools.Enabled=ready;
   save.Text=active?"Save live screenshot":"Save frame to gallery";
   liveButton.Text=session==null?"Timeline":"Live camera";
   foreach(var c in timeline)c.Enabled=!active;
-  timeline[0].Enabled=!active||ready;
+  timeline[0].Enabled=!active||(ready&&popup==null);
   free.Visible=active;liveButton.Visible=!active;
   direct.Visible=!Busy&&photos==null;
   fast.Enabled=!Busy&&photos==null;
@@ -325,6 +355,7 @@ sealed class Studio:UserControl {
    play.Enabled=rewind.Enabled=forward.Enabled=bar.Enabled=rate.Enabled=false;
    save.Enabled=ready;
    halt.Enabled=!liveStop.IsCancellationRequested;
+   if(ready)note.Text=popup==null?"Top left controls restart, play, pause and change speed. Pop out for full screen (F11).":"Use F11 in the pop-out for full screen. Escape restores the window. Close it to dock.";
    count.Text=ready?(live.NativeInput?"LIVE  •  DIRECT MOUSE":"LIVE  •  EMBEDDED"):"LIVE CAMERA";return;
   }
   count.Text=gallery?(bar.Value+1)+" / "+photos.Length:Stamp(bar.Value)+"  /  "+Stamp(length*fps);
@@ -336,6 +367,10 @@ sealed class Studio:UserControl {
   else{surface.Dock=DockStyle.None;surface.Bounds=new Rectangle(22,95,ClientSize.Width-390,ClientSize.Height-301);surface.Anchor=AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Bottom;}
  }
  protected override bool ProcessCmdKey(ref Message msg,Keys key){
+  if(liveStop!=null&&key==Keys.F11&&live.Attached&&popup==null){
+   if((msg.LParam.ToInt64()&0x40000000)==0){PopOut();if(popup!=null)popup.ToggleFull();}
+   return true;
+  }
   if(liveStop!=null&&key==Keys.F2){if((msg.LParam.ToInt64()&0x40000000)==0)CameraKey();return true;}
   if(large&&key==Keys.Escape){LargeLive(false);return true;}
   if(liveStop==null&&(expanded||surface.Focused)){
@@ -423,7 +458,7 @@ sealed class Studio:UserControl {
    try{
    if(string.IsNullOrWhiteSpace(person.Text)){
     if(large)LargeLive(false);
-    note.Text="Enter a character name before saving a screenshot.";person.Focus();return;
+    note.Text="Enter a character name before saving a screenshot.";FindForm().Activate();person.Focus();return;
    }
    string name=LogStore.Validate(title.Text,90)+"-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".jpg";
    string target=Path.Combine(store.PhotoFolder(person.Text),name);
@@ -432,7 +467,8 @@ sealed class Studio:UserControl {
     image.Save(output,System.Drawing.Imaging.ImageFormat.Jpeg);
    if(!person.Items.Contains(person.Text.Trim()))person.Items.Add(person.Text.Trim());
    note.Text="Saved "+target;
-   if(large)largeShot.Text="Saved!";
+   if(large||popup!=null)largeShot.Text="Saved!";
+   if(popup!=null)popup.Saved(true);
    return;
    }catch(Exception error){
     if(large)LargeLive(false);

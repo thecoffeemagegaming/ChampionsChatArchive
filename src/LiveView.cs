@@ -55,6 +55,24 @@ sealed class LiveView : Panel {
         watch.Interval=200;Fit();watch.Start();
         return true;
     }
+    internal bool ReplayFocused {get{return Owned()&&GetForegroundWindow()==child;}}
+    internal void MoveView(Control destination,Rectangle area){
+        var next=destination.FindForm();
+        if(next==null)throw new InvalidOperationException("No player window.");
+        if(owner!=null&&owner!=next&&Owned()){
+            if(IntPtr.Size==8)SetOwner64(child,-8,next.Handle);
+            else SetWindowLong(child,-8,next.Handle.ToInt32());
+            if(GetWindow(child,4)!=next.Handle)throw new InvalidOperationException("Windows could not move the replay.");
+            DetachOwner();
+            owner=next;
+            owner.LocationChanged+=Follow;owner.SizeChanged+=Follow;
+        }
+        Parent=destination;
+        Anchor=AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right;
+        Bounds=area;
+        BringToFront();Fit();
+        if(NativeInput&&next.Visible)SetForegroundWindow(child);
+    }
     internal bool NativeInput{get{return owner!=null&&Attached;}}
     IntPtr child;
     int processId;
@@ -162,6 +180,17 @@ sealed class LiveView : Panel {
         int left=origin.X-outer.left,top=origin.Y-outer.top;
         if(owner!=null){
             if(owner.WindowState==FormWindowState.Minimized||!Visible)return;
+            // A resizable Win32 frame is capped at the desktop work area.
+            // Use a borderless owned window so the hidden toolbar can sit above the screen.
+            if(owner is ReplayWindow){
+                int style=GetWindowLong(child,-16);
+                int plain=(style & ~0x00CF0000)|unchecked((int)0x80000000);
+                if(style!=plain){
+                    SetWindowLong(child,-16,plain);
+                    SetWindowPos(child,IntPtr.Zero,0,0,0,0,0x4037);
+                    clip=Rectangle.Empty;
+                }
+            }
             Point screen=PointToScreen(Point.Empty);
             Rectangle crop=new Rectangle(left,top+cut,Width,Height);
             if(crop!=clip){
