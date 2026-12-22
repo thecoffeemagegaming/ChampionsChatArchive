@@ -1,4 +1,4 @@
-CHAMPION COMPANION 4.8.0    /    LIVE CAMERA
+CHAMPION COMPANION 4.8.1    /    LIVE CAMERA
 Choose Demo player and select a trusted recording. Play starts Live camera.
 The five buttons at the top left are restart from the beginning, play,
 pause, slower and faster. Hide tools clears the view. Show tools restores

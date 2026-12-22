@@ -31,7 +31,11 @@ sealed class Studio:UserControl {
  Button free,restore,largeShot,largeFree,largeTools;
  Button pop,largePop;
  ReplayWindow popup;
- Rectangle LiveArea{get{return new Rectangle(10,81,Width-367,Height-214);}}
+ internal static Rectangle PlayerBounds(Size size){
+  const int margin=14,header=78,sidebar=345,footer=124;
+  return new Rectangle(margin,header+margin,size.Width-sidebar-2*margin,size.Height-footer-header-2*margin);
+ }
+ Rectangle LiveArea{get{return PlayerBounds(ClientSize);}}
  void PopOut(){
   if(popup!=null){DockReplay();return;}
   if(!live.Attached)return;

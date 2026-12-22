@@ -163,6 +163,7 @@ sealed class LiveView : Panel {
     bool toolbar;
     public bool Toolbar { get{return toolbar;} set{toolbar=value;Fit();} }
     public bool Attached {get{return Owned()&&(owner==null?GetParent(child)==host.Handle:!owner.IsDisposed&&GetWindow(child,4)==owner.Handle);}}
+    internal static int ReplayStyle(int style){return (style & ~0x00CF0000)|unchecked((int)0x80000000);}
     void Fit(){
         if(!Attached||Width<100||Height<100)return;
         Rect client,outer;var origin=Point.Empty;
@@ -180,18 +181,17 @@ sealed class LiveView : Panel {
         int left=origin.X-outer.left,top=origin.Y-outer.top;
         if(owner!=null){
             if(owner.WindowState==FormWindowState.Minimized||!Visible)return;
-            // A resizable Win32 frame is capped at the desktop work area.
-            // Use a borderless owned window so the hidden toolbar can sit above the screen.
-            if(owner is ReplayWindow){
-                int style=GetWindowLong(child,-16);
-                int plain=(style & ~0x00CF0000)|unchecked((int)0x80000000);
-                if(style!=plain){
-                    SetWindowLong(child,-16,plain);
-                    SetWindowPos(child,IntPtr.Zero,0,0,0,0,0x4037);
-                    clip=Rectangle.Empty;
-                }
-            }
+            // The game can restore its title bar while loading. Strip it in
+            // both docked and detached views, using the new frame geometry.
             Point screen=PointToScreen(Point.Empty);
+            int style=GetWindowLong(child,-16);
+            int plain=ReplayStyle(style);
+            if(style!=plain){
+                SetWindowLong(child,-16,plain);
+                SetWindowPos(child,IntPtr.Zero,screen.X,screen.Y-cut,Width,Height+cut,0x4034);
+                clip=Rectangle.Empty;
+                return;
+            }
             Rectangle crop=new Rectangle(left,top+cut,Width,Height);
             if(crop!=clip){
                 IntPtr region=CreateRectRgn(crop.Left,crop.Top,crop.Right,crop.Bottom);

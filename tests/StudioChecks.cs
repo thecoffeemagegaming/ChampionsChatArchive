@@ -14,6 +14,14 @@ class StudioChecks{
     }
  }
  public static void Run(){
+  foreach(var size in new[]{new System.Drawing.Size(1152,732),new System.Drawing.Size(1152,872),new System.Drawing.Size(1536,960)}){
+   var area=Studio.PlayerBounds(size);
+   if(area.Top-78!=14||size.Height-124-area.Bottom!=14||area.Left!=14||size.Width-345-area.Right!=14)
+    throw new Exception("Live replay overlaps Studio controls");
+  }
+  int plain=LiveView.ReplayStyle(0x10CF0000);
+  if((plain&0x00CF0000)!=0||(plain&0x10000000)==0||LiveView.ReplayStyle(plain)!=plain)throw new Exception("Replay title bar returned");
+  Console.WriteLine("Live player margins and title bar removal passed");
   var native=CaptureEngine.Resolution(new[]{"  PrefEntry GfxSettings.ScreenHeight 1200","PrefEntry GfxSettings.ScreenWidth 1920"});
   if(native.Width!=1920||native.Height!=1200||CaptureEngine.Resolution(new string[0]).Height!=1080)throw new Exception("Game resolution");
   using(var host=new LiveView()){
