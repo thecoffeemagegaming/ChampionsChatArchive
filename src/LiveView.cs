@@ -19,7 +19,43 @@ sealed class LiveView : Panel {
     readonly Timer watch=new Timer{Interval=1250};
     readonly Panel host=new Panel();
     public LiveView(){Controls.Add(host);watch.Tick+=delegate{Fit();};}
-    protected override void Dispose(bool disposing){if(disposing)watch.Dispose();base.Dispose(disposing);}
+    protected override void Dispose(bool disposing){if(disposing){DetachOwner();watch.Dispose();}base.Dispose(disposing);}
+    [DllImport("user32.dll",EntryPoint="SetWindowLongPtrW")]static extern IntPtr SetOwner64(IntPtr w,int index,IntPtr owner);
+    [DllImport("user32.dll")]static extern IntPtr GetWindow(IntPtr w,int relation);
+    [DllImport("user32.dll")]static extern bool SetForegroundWindow(IntPtr w);
+    [DllImport("user32.dll")]static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")]static extern int SetWindowRgn(IntPtr w,IntPtr region,bool redraw);
+    [DllImport("gdi32.dll")]static extern IntPtr CreateRectRgn(int left,int top,int right,int bottom);
+    [DllImport("gdi32.dll")]static extern bool DeleteObject(IntPtr item);
+    internal bool DirectMouse=true;
+    Form owner;
+    Rectangle clip;
+    void Follow(object sender,EventArgs e){Fit();}
+    void DetachOwner(){
+        if(owner==null)return;
+        owner.LocationChanged-=Follow;
+        owner.SizeChanged-=Follow;
+        owner=null;
+        clip=Rectangle.Empty;
+    }
+    // Keep a real top-level input window for relative mouse movement.
+    // An owned window follows the form and minimizes with it.
+    internal bool AttachReplay(IntPtr window,int id){
+        int actual;
+        if(window==IntPtr.Zero||GetWindowThreadProcessId(window,out actual)==0||actual!=id||editorMode)return false;
+        var form=FindForm();
+        if(!DirectMouse||form==null)return Attach(window,id);
+        if(IntPtr.Size==8)SetOwner64(window,-8,form.Handle);
+        else SetWindowLong(window,-8,form.Handle.ToInt32());
+        if(GetWindow(window,4)!=form.Handle)return Attach(window,id);
+        owner=form;child=window;processId=id;
+        Visible=true;BringToFront();
+        owner.LocationChanged+=Follow;
+        owner.SizeChanged+=Follow;
+        watch.Interval=200;Fit();watch.Start();
+        return true;
+    }
+    internal bool NativeInput{get{return owner!=null&&Attached;}}
     IntPtr child;
     int processId;
     bool Owned(){
@@ -51,8 +87,13 @@ sealed class LiveView : Panel {
     [DllImport("user32.dll")]static extern IntPtr GetFocus();
     public bool FreeCamera(){
         if(!Attached||editorMode)return false;
-        SetFocus(child);
-        if(GetFocus()!=child||!Attached)return false;
+        if(owner!=null){
+            SetForegroundWindow(child);
+            if(GetForegroundWindow()!=child||!Attached)return false;
+        }else{
+            SetFocus(child);
+            if(GetFocus()!=child||!Attached)return false;
+        }
         // VK_F2, scan code 0x3C. Send only to the attached replay.
         return PostMessage(child,0x100,(IntPtr)0x71,(IntPtr)0x003C0001)
             && PostMessage(child,0x101,(IntPtr)0x71,(IntPtr)unchecked((int)0xC03C0001));
@@ -103,7 +144,7 @@ sealed class LiveView : Panel {
     }
     bool toolbar;
     public bool Toolbar { get{return toolbar;} set{toolbar=value;Fit();} }
-    public bool Attached {get{return Owned()&&GetParent(child)==host.Handle;}}
+    public bool Attached {get{return Owned()&&(owner==null?GetParent(child)==host.Handle:!owner.IsDisposed&&GetWindow(child,4)==owner.Handle);}}
     void Fit(){
         if(!Attached||Width<100||Height<100)return;
         Rect client,outer;var origin=Point.Empty;
@@ -119,18 +160,34 @@ sealed class LiveView : Panel {
         }
         int cut=toolbar?0:52;
         int left=origin.X-outer.left,top=origin.Y-outer.top;
+        if(owner!=null){
+            if(owner.WindowState==FormWindowState.Minimized||!Visible)return;
+            Point screen=PointToScreen(Point.Empty);
+            Rectangle crop=new Rectangle(left,top+cut,Width,Height);
+            if(crop!=clip){
+                IntPtr region=CreateRectRgn(crop.Left,crop.Top,crop.Right,crop.Bottom);
+                if(region!=IntPtr.Zero){
+                    if(SetWindowRgn(child,region,true)==0)DeleteObject(region);
+                    else clip=crop;
+                }
+            }
+            if(origin.X!=screen.X||origin.Y!=screen.Y-cut||client.right!=Width||client.bottom!=Height+cut)
+                SetWindowPos(child,IntPtr.Zero,screen.X-left,screen.Y-top-cut,Width+outer.right-outer.left-client.right,Height+cut+outer.bottom-outer.top-client.bottom,0x4014);
+            return;
+        }
         host.SetBounds(-left,-top-cut,Width+left,Height+top+cut);
         Point here=host.PointToScreen(Point.Empty);
         if(Math.Abs(outer.left-here.X)<2&&Math.Abs(outer.top-here.Y)<2&&Math.Abs(client.right-Width)<2&&Math.Abs(client.bottom-Height-cut)<2)return;
         SetWindowPos(child,IntPtr.Zero,0,0,Width+outer.right-outer.left-client.right,Height+cut+outer.bottom-outer.top-client.bottom,0x4014);
     }
+    protected override void OnLocationChanged(EventArgs e){base.OnLocationChanged(e);if(owner!=null)Fit();}
     protected override void OnResize(EventArgs e){base.OnResize(e);Fit();}
     public static void CloseOwned(IntPtr h,int id){
         int actual;
         if(h!=IntPtr.Zero && GetWindowThreadProcessId(h,out actual)!=0 && actual==id)
             PostMessage(h,0x10,IntPtr.Zero,IntPtr.Zero);
     }
-    public void ResetSurface(){watch.Stop();child=IntPtr.Zero;processId=0;Visible=false;}
+    public void ResetSurface(){watch.Stop();DetachOwner();child=IntPtr.Zero;processId=0;Visible=false;}
 }
 
 internal static class Realtime {
@@ -147,8 +204,8 @@ internal static class Realtime {
                         if(h==IntPtr.Zero){
                             client.Refresh();var window=client.MainWindowHandle;
                             if(window!=IntPtr.Zero && client.MainWindowTitle.StartsWith("Champions Online",StringComparison.OrdinalIgnoreCase)
-                               && (bool)panel.Invoke(new Func<bool>(()=>panel.Attach(window,client.Id)))){
-                                h=window;report("Live camera connected. Click the scene and press F2. Move with WASD, Q up and Z down.");
+                               && (bool)panel.Invoke(new Func<bool>(()=>panel.AttachReplay(window,client.Id)))){
+                                h=window;report("Live camera connected. Click the scene and press F2. Try holding the right mouse button while moving. WASD moves, Q rises, Z descends.");
                             }
                             if(wait.Elapsed.TotalSeconds>120)throw new Exception("The replay window could not be attached.");
                         }

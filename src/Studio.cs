@@ -14,6 +14,7 @@ sealed class Studio:UserControl {
  readonly NumericUpDown distance=new NumericUpDown(),pitch=new NumericUpDown(),turn=new NumericUpDown();
  readonly TextBox title=new TextBox();
  readonly CheckBox fast=new CheckBox();
+ readonly CheckBox direct=new CheckBox{Checked=true};
  readonly TrackBar bar=new TrackBar();
  readonly Timer tick=new Timer{Interval=28};
  readonly Stopwatch clock=new Stopwatch();
@@ -165,6 +166,8 @@ sealed class Studio:UserControl {
   rewind=Btn("−10 s",134,608,78,()=>Step(-1));forward=Btn("+10 s",220,608,78,()=>Step(1));
   halt=Btn("Stop",306,608,80,StopPlayback);
   foreach(var x in new[]{play,rewind,forward,halt})x.Anchor=bottom;
+  Add(direct,"Direct mouse",390,610,116,32);direct.Anchor=bottom;direct.BackColor=ink;direct.Font=new Font("Segoe UI",9);
+  direct.CheckedChanged+=delegate{note.Text=direct.Checked?"The replay handles mouse input directly. Click the scene, press F2 and try right-drag.":"Compatibility mode uses the previous embedded player. Mouse turning may be limited.";};
   Add(rate,"",397,612,103,30);rate.DropDownStyle=ComboBoxStyle.DropDownList;rate.FlatStyle=FlatStyle.Flat;rate.Anchor=bottom;
   rate.Items.AddRange(new[]{"0.25×","0.5×","1×","1.5×","2×","4×"});rate.SelectedIndex=2;
   var fullView=Btn("Expand",507,608,76,()=>{if(liveStop!=null)LargeLive(true);else if(surface.HasFrame)Expand();else note.Text="Play a recording or load a photo to expand the picture.";});fullView.Anchor=AnchorStyles.Right|AnchorStyles.Bottom;
@@ -271,6 +274,7 @@ sealed class Studio:UserControl {
   liveStop=new System.Threading.CancellationTokenSource();
   var token=liveStop.Token;
   try{
+   live.DirectMouse=direct.Checked;
    live.Toolbar=true;UpdateTools();
    UpdateControls();
    while(session!=null)await Task.Delay(100,token);
@@ -301,12 +305,13 @@ sealed class Studio:UserControl {
   foreach(var c in timeline)c.Enabled=!active;
   timeline[0].Enabled=!active||ready;
   free.Visible=active;liveButton.Visible=!active;
+  direct.Visible=!Busy&&photos==null;
   fast.Enabled=!Busy&&photos==null;
   preset.Enabled=!active;
   distance.Enabled=pitch.Enabled=turn.Enabled=!active&&preset.SelectedIndex==3;
   tools.Visible=active;apply.Visible=!active;
   liveButton.Enabled=!active&&!closing&&photos==null&&length>0;
-  help.Text=active?"F2 toggles free camera. WASD moves, Q rises, Z descends. Expand for detail.":"Play opens Live camera. Timeline uses the camera preset and preview settings.";
+  help.Text=active?"Click in the scene. F2 toggles free camera. Try right-drag to turn.":"Play opens Live camera. Timeline uses the camera preset and preview settings.";
   bool gallery=photos!=null;
   play.Enabled=!gallery&&length>0&&!closing;play.Text=playing?"Pause":"Play";
   halt.Enabled=Busy&&!closing;apply.Enabled=!gallery&&length>0&&!closing;
@@ -320,7 +325,7 @@ sealed class Studio:UserControl {
    play.Enabled=rewind.Enabled=forward.Enabled=bar.Enabled=rate.Enabled=false;
    save.Enabled=ready;
    halt.Enabled=!liveStop.IsCancellationRequested;
-   count.Text="LIVE CAMERA";return;
+   count.Text=ready?(live.NativeInput?"LIVE  •  DIRECT MOUSE":"LIVE  •  EMBEDDED"):"LIVE CAMERA";return;
   }
   count.Text=gallery?(bar.Value+1)+" / "+photos.Length:Stamp(bar.Value)+"  /  "+Stamp(length*fps);
  }

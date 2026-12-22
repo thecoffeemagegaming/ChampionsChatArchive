@@ -31,6 +31,17 @@ class StudioChecks{
     Application.DoEvents();
     if(probe.presses!=1||probe.releases!=1)throw new Exception("F2 delivery");
   }
+  using(var owner=new Form())
+  using(var host=new LiveView())
+  using(var probe=new Form()){
+    owner.Controls.Add(host);
+    int pid=System.Diagnostics.Process.GetCurrentProcess().Id;
+    if(host.AttachReplay(probe.Handle,pid+1)||!host.AttachReplay(probe.Handle,pid)||!host.NativeInput)
+        throw new Exception("Direct mouse owner");
+    host.ResetSurface();
+    if(host.Attached||host.NativeInput)throw new Exception("Direct mouse reset");
+  }
+  Console.WriteLine("Direct mouse owner and reset passed");
   Console.WriteLine("Resolution, editor attachment, detach, F2 delivery and isolation passed");
   if(CaptureEngine.PreviewSize(native)!=new System.Drawing.Size(1280,800))throw new Exception("Light preview");
   var buffered=new Movie{Requested=15,Ready=100};
@@ -91,6 +102,7 @@ class StudioChecks{
     if(!studio.Controls.OfType<LiveView>().Any()||!studio.Controls.Cast<Control>().Any(c=>c.Text=="Timeline"))throw new Exception("Timeline alternative missing");
     if(!studio.Controls.Cast<Control>().Any(c=>c.Text=="Screenshot")||!studio.Controls.Cast<Control>().Any(c=>c.Text=="Free cam · F2"))throw new Exception("Live controls missing");
     studio.Sync(store,"","Test Hero");
+    if(!studio.Controls.OfType<CheckBox>().Single(c=>c.Text=="Direct mouse").Checked)throw new Exception("Direct mouse default");
     var toggle=studio.Controls.OfType<CheckBox>().Single(c=>c.Text=="Light preview");
     var bar=studio.Controls.OfType<TrackBar>().Single();
     if(toggle.Checked)throw new Exception("Full detail default");

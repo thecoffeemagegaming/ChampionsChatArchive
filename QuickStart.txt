@@ -1,8 +1,11 @@
-CHAMPION COMPANION 4.6.0    /    LIVE CAMERA
+CHAMPION COMPANION 4.7.0    /    LIVE CAMERA
 Choose Demo player and select a trusted recording. Play starts Live camera.
 The five buttons at the top left are restart from the beginning, play,
 pause, slower and faster. Hide tools clears the view. Show tools restores
 the controls. Click the scene and press F2 to detach or return the camera.
+Direct mouse lets the native replay handle mouse movement while the window
+follows the player. Try holding the right mouse button and moving the mouse
+after F2. Stop and uncheck Direct mouse before Play for the old embedded mode.
 Use WASD to move, Q to rise and Z to descend. Pause to frame a still.
 Enter a character and photo title, then choose Save live screenshot.
 Expand keeps Screenshot and Free cam available above the scene.

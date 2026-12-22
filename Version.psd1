@@ -1,4 +1,4 @@
 @{
- Version='4.6.0'
- ProductCode='{148D1DDA-7F20-4B67-92E0-FB2F18B02C9C}'
+ Version='4.7.0'
+ ProductCode='{25522200-9193-47E7-9C83-771DAFDE4C84}'
 }
