@@ -72,6 +72,27 @@ class StudioChecks{
   buffered.Ended=true;
   if(buffered.CanWaitFor(101))throw new Exception("Cannot wait after end");
   Console.WriteLine("Light preview sizing and short seek boundaries passed");
+  using(var blank=new System.Drawing.Bitmap(300,200)){
+    if(LiveView.HasPicture(blank))throw new Exception("Blank capture");
+    using(var g=System.Drawing.Graphics.FromImage(blank))g.FillRectangle(System.Drawing.Brushes.White,10,30,90,60);
+    if(!LiveView.HasPicture(blank))throw new Exception("Scene detection");
+  }
+  using(var client=new System.Drawing.Bitmap(779,594)){
+   using(var g=System.Drawing.Graphics.FromImage(client)){
+    g.Clear(System.Drawing.Color.Red);
+    g.FillRectangle(System.Drawing.Brushes.Blue,0,52,779,524);
+   }
+   using(var frame=LiveView.CropScene(client)){
+    if(frame.Height!=524||frame.Width!=779||frame.GetPixel(0,0).B!=255||frame.GetPixel(778,523).B!=255)throw new Exception("Screenshot borders");
+   }
+  }
+  using(var empty=new LiveView()){
+    try{
+      empty.CaptureScene(new System.Threading.CancellationToken(true)).GetAwaiter().GetResult();
+      throw new Exception("Screenshot ignored cancellation");
+    }catch(OperationCanceledException){}
+  }
+  Console.WriteLine("Blank frame rejection and capture cancellation passed");
   using(var surface=new ReplaySurface()){
     surface.Size=new System.Drawing.Size(800,450);
     surface.SetFrame(new System.Drawing.Bitmap(800,450));
@@ -123,6 +144,20 @@ class StudioChecks{
     if(!studio.Controls.OfType<LiveView>().Any()||!studio.Controls.Cast<Control>().Any(c=>c.Text=="Timeline"))throw new Exception("Timeline alternative missing");
     if(!studio.Controls.Cast<Control>().Any(c=>c.Text=="Screenshot")||!studio.Controls.Cast<Control>().Any(c=>c.Text=="Free cam · F2"))throw new Exception("Live controls missing");
     studio.Sync(store,"","Test Hero");
+    var controls=studio.Controls.Cast<Control>().ToArray();
+    if(controls.Any(c=>c is NumericUpDown||c.Text=="Apply camera"||c.Text=="CAMERA PRESET"))
+        throw new Exception("Legacy camera panel");
+    foreach(var size in new[]{new System.Drawing.Size(1152,732),new System.Drawing.Size(1536,932)}){
+     studio.Size=size;
+     var recording=controls.Single(c=>c.Text=="RECORDING");
+     var browse=controls.Single(c=>c.Text=="Browse…");
+     var refresh=controls.Single(c=>c.Text=="Refresh");
+     var selector=controls.OfType<ComboBox>().Single(c=>c.Top==121);
+     if(recording.Bottom>selector.Top||selector.Bottom>=browse.Top||browse.Right>=refresh.Left||
+        browse.Top!=refresh.Top||refresh.Right>size.Width-20||browse.Left!=selector.Left)
+         throw new Exception("Recording row overlap");
+    }
+    Console.WriteLine("Sidebar spacing passed at minimum and larger window sizes");
     if(!studio.Controls.OfType<CheckBox>().Single(c=>c.Text=="Direct mouse").Checked)throw new Exception("Direct mouse default");
     if(!studio.Controls.OfType<CheckBox>().Any(c=>c.Text=="Disable sound"))throw new Exception("Replay audio control");
     var toggle=studio.Controls.OfType<CheckBox>().Single(c=>c.Text=="Light preview");

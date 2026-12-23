@@ -81,10 +81,10 @@ internal sealed class Movie {
                     }
                     if(exited||Ready>=(Duration-First)*FrameRate)break;
                     if(new DriveInfo(Path.GetPathRoot(root)).AvailableFreeSpace<1500000000L || Ready-Position>FrameRate*240){
-                        Status="Buffer limit reached. Use Apply at the current time to continue.";break;
+                        Status="Buffer limit reached. Resume playback to continue.";break;
                     }
                     if(stall.Elapsed.TotalSeconds>(Ready==0?170:25)){
-                        Status="Renderer stopped producing frames. Use Apply to resume.";break;
+                        Status="Renderer stopped producing frames. Restart Timeline to resume.";break;
                     }
                     Status=Ready==0?"Loading the scene…  "+(int)stall.Elapsed.TotalSeconds+"s":"Rendering ahead   •   "+Math.Max(0,(Ready-Position)/FrameRate)+"s buffered";
                     token.WaitHandle.WaitOne(35);
@@ -93,10 +93,10 @@ internal sealed class Movie {
                 if(!game.HasExited){game.CloseMainWindow();if(!game.WaitForExit(4500)){game.Kill();game.WaitForExit(5000);}}
             }
         }
-        if(Ready==0)throw new IOException("No frames received. Try Original at 0 seconds and check free space.");
+        if(Ready==0)throw new IOException("No frames received. Try starting at 0 seconds and check free space.");
         Ended=true;
         if(Ready>=(Duration-First)*FrameRate-2)Status="Recording ready.";
-        else if(Status.StartsWith("Rendering"))Status="End of available frames. Use Apply to load another section.";
+        else if(Status.StartsWith("Rendering"))Status="End of available frames. Seek to load another section.";
         token.WaitHandle.WaitOne();
     }
 }
@@ -105,8 +105,6 @@ internal sealed class Session : IDisposable {
     internal bool Fast;
     public class Job {
         public string Source;
-        public int Mode;
-        public decimal Distance,Pitch,Yaw;
         public Movie Clip;
         internal readonly CancellationTokenSource Cancel=new CancellationTokenSource();
     }
@@ -142,7 +140,7 @@ internal sealed class Session : IDisposable {
                     string dest=Path.Combine(folder,"demos",job.Clip.Shot+".demo");
                     job.Cancel.Token.ThrowIfCancellationRequested();
                     job.Clip.Status="Preparing camera…";
-                    CaptureEngine.MakeDemo(FileGuard.DemoSource(job.Source),dest,job.Mode,job.Distance,job.Pitch,job.Yaw);
+                    File.Copy(FileGuard.DemoSource(job.Source),dest);
                     job.Cancel.Token.ThrowIfCancellationRequested();
                     Message="";
                     job.Clip.Produce(folder,job.Cancel.Token);

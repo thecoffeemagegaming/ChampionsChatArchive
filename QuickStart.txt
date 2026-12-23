@@ -1,4 +1,4 @@
-CHAMPION COMPANION 4.8.2    /    LIVE CAMERA
+CHAMPION COMPANION 4.9.0    /    LIVE CAMERA
 Choose Demo player and select a trusted recording. Play starts Live camera.
 Check Disable sound before starting a replay to silence the temporary player.
 Stop playback to change the setting. Your choice is remembered locally for
@@ -10,7 +10,8 @@ Direct mouse lets the native replay handle mouse movement while the window
 follows the player. Try holding the right mouse button and moving the mouse
 after F2. Stop and uncheck Direct mouse before Play for the old embedded mode.
 Use WASD to move, Q to rise and Z to descend. Pause to frame a still.
-Enter a character and photo title, then choose Save live screenshot.
+Enter a character and photo title, then choose Save screenshot. The sidebar
+shows the saved filename. Stop playback and open My gallery to review it.
 Expand uses the main window. Pop out opens a resizable player that you can
 move to a second monitor. Click Full screen or press F11 in the pop-out
 to hide the controls and fill that display. Escape or F11 restores the window.
@@ -19,11 +20,11 @@ Set the character and title in Companion before using Screenshot.
 Stop closes live playback. Live camera changes do not alter the recording.
 
 TIMELINE
-Choose Timeline for precise jumps, buffered frames and numeric presets.
+Choose Timeline beside Stop for precise jumps and buffered frames.
 For fewer, smaller frames, tick Light preview before Timeline. Timeline frames and gallery
 saves then use up to 1280 x 800. Sampling 3 frames per second reduces
 file count and makes motion less smooth. Speed varies by scene. Stop and uncheck to return
-to full resolution at the same approximate time. Camera setup and game
+to full resolution at the same approximate time. Scene preparation and game
 startup still take time in both modes.
 Short forward seeks wait for frames arriving within four seconds of video.
 Full-detail timeline rendering requests the game resolution with a 1920 x 1080 fallback.
@@ -35,11 +36,7 @@ The first scene can take a minute or longer. The game may flash on screen.
 Pause to let it buffer. Rendering may run slower than the selected speed.
 
 Use the timeline or -10 s and +10 s. Recent frames are cached. Older
-seeks and Apply camera reload the scene. Timecodes are approximate.
-Pause on a scene, choose Custom camera, adjust distance, pitch and rotation,
-then click Apply camera. The player reloads the selected time and keeps
-your pause state. This is a new render, not an instantaneous adjustment.
-The player can only adjust recordings with relative camera data.
+seeks reload the scene. Timecodes are approximate.
 Drag to pan (the first drag zooms to 125%). Scroll to zoom, Fit to reset. Double-click the picture to
 expand it. Escape restores the controls. Space toggles playback and arrows
 skip when the picture is focused. The bottom 3.5% is trimmed to remove

@@ -128,6 +128,24 @@ sealed class LiveView : Panel {
          }
         return hi-lo>12;
     }
+    internal async System.Threading.Tasks.Task<Bitmap> CaptureScene(System.Threading.CancellationToken token){
+        for(int i=0;;i++){
+            token.ThrowIfCancellationRequested();
+            if(!Attached||editorMode)throw new InvalidOperationException("The live replay is no longer active.");
+            try{return Snapshot();}
+            catch(InvalidOperationException){
+                if(i>=12)throw;
+                // A click on Companion can pause the Direct3D surface.
+                if(i==0&&NativeInput)SetForegroundWindow(child);
+            }
+            await System.Threading.Tasks.Task.Delay(120,token);
+        }
+    }
+    // The replay writes a single debug text line along the bottom edge.
+    internal static Bitmap CropScene(Bitmap client){
+        const int toolbarHeight=52,debugHeight=18;
+        return client.Clone(new Rectangle(0,toolbarHeight,client.Width,client.Height-toolbarHeight-debugHeight),client.PixelFormat);
+    }
     internal Bitmap Snapshot(){
         Rect bounds;
         if(!Attached||editorMode||!GetClientRect(child,out bounds)||bounds.right<100||bounds.bottom<100)
@@ -137,7 +155,7 @@ sealed class LiveView : Panel {
                 IntPtr dc=g.GetHdc();
                 try{PrintWindow(child,dc,3);}finally{g.ReleaseHdc(dc);}
             }
-            var frame=image.Clone(new Rectangle(0,52,image.Width,image.Height-52),image.PixelFormat);
+            var frame=CropScene(image);
             if(HasPicture(frame))return frame;
             frame.Dispose();
         }
