@@ -60,7 +60,9 @@ sealed class Studio:UserControl {
  Label transport;
  LiveView docked;
  Button undock;
+ readonly MainHeader navigation;
  void Header(bool show){
+  navigation.Visible=show;
   foreach(Control c in Controls)
    if(c!=restore&&c!=undock&&c!=live&&c!=docked&&c.Top<60&&(c is Label||c is Button))c.Visible=show;
  }
@@ -167,18 +169,19 @@ sealed class Studio:UserControl {
   base.OnPaint(e);
   using(var b=new SolidBrush(navy))e.Graphics.FillRectangle(b,ClientSize.Width-345,78,345,ClientSize.Height-78);
   using(var pen=new Pen(card)){e.Graphics.DrawLine(pen,0,77,ClientSize.Width,77);e.Graphics.DrawLine(pen,Width-322,269,Width-26,269);}
-  Art.Crest(e.Graphics,21,10,1.1f);
+
  }
 
- public Studio(LogStore logs,string current,Action back,Action<string> readChat){
+ public Studio(LogStore logs,string current,Action<bool> navigate,Action<string> readChat){
   store=logs;Font=new Font("Segoe UI",10);BackColor=ink;ForeColor=Color.WhiteSmoke;
   DoubleBuffered=true;ResizeRedraw=true;ClientSize=new Size(1152,732);
-  LabelAt("Demo player",94,11,338,36,ForeColor,19,true);
-  LabelAt("CHAMPION COMPANION   /   STUDIO",96,47,350,21,mint,9,true);
-  var b=Btn("Back to chats",465,20,159,back);b.Anchor=right;locked.Add(b);
-  b=Btn("Read demo chat",637,20,151,()=>{if(Selected!="")readChat(Selected);});b.Anchor=right;locked.Add(b);
-  b=Btn("Import photo",800,20,148,Import);b.Anchor=right;locked.Add(b);
-  locked.Add(Btn("My gallery",961,20,165,Gallery));
+  navigation=new MainHeader(ClientSize.Width,navigate,delegate{if(photos!=null)Sync(store,Selected,person.Text);});
+  Controls.Add(navigation);
+  locked.Add(navigation);
+  navigation.Controls.Add(Btn("Read demo chat",690,22,156,()=>{if(Selected!="")readChat(Selected);}));
+  navigation.Controls.Add(Btn("Import photo",858,22,135,Import));
+  navigation.Controls.Add(Btn("My gallery",1005,22,121,Gallery));
+  foreach(Button action in navigation.Controls.OfType<ActionButton>())action.Anchor=right;
   surface.Expand=Expand;
   Add(surface,"",22,95,762,431);surface.BackColor=Color.Black;surface.Anchor=AnchorStyles.Left|AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Right;
   Add(live,"",22,95,762,431);live.Anchor=surface.Anchor;live.Visible=false;live.BackColor=Color.Black;

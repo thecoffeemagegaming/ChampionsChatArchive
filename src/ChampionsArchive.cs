@@ -210,7 +210,7 @@ partial class Library:Form{
  Studio studio;
  void OpenStudio(){
   if(studio==null){
-   studio=new Studio(library,source,delegate{studio.Hide();AllowDrop=true;},delegate(string path){
+   studio=new Studio(library,source,delegate(bool dashboard){studio.Hide();AllowDrop=true;ShowBoard(dashboard);},delegate(string path){
     if(rows.Length>0 && !path.Equals(source,StringComparison.OrdinalIgnoreCase) && MessageBox.Show(this,"Replace the current chat preview? Save changes first.","Read demo chat",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
     studio.Hide();AllowDrop=true;
     if(path.Equals(source,StringComparison.OrdinalIgnoreCase))ShowBoard(false);else OpenFile(path);

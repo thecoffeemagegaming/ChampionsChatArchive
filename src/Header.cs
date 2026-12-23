@@ -4,21 +4,26 @@ using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
 sealed class MainHeader : Panel {
-    readonly NavButton dashboard, editor;
+    readonly NavButton dashboard, editor, player;
     readonly ContextMenuStrip files = new ContextMenuStrip();
     public readonly Button Updates;
     static readonly Color Ink = Color.FromArgb(15,27,47);
     static readonly Color Mint = Color.FromArgb(107,231,210);
     static readonly Color Gold = Color.FromArgb(255,197,75);
 
-    public MainHeader(int width, Action<bool> showBoard, Action play, Action<bool> pick, Action paste, Action check) {
+    public MainHeader(int width, Action<bool> showBoard, Action play) {
         DoubleBuffered = ResizeRedraw = true;
         BackColor = Ink;
         Size = new Size(width,80);
         Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
         dashboard = new NavButton("Dashboard",0,244,132,delegate { showBoard(true); });
         editor = new NavButton("Chat editor",1,380,132,delegate { showBoard(false); });
-        var player = new NavButton("Demo player",2,516,144,play);
+        player = new NavButton("Demo player",2,516,144,play);
+        Controls.AddRange(new Control[]{dashboard,editor,player});
+        player.SelectTab(true);
+    }
+    public MainHeader(int width, Action<bool> showBoard, Action play, Action<bool> pick, Action paste, Action check)
+        : this(width,showBoard,play) {
         Updates = new ActionButton {Text="Updates", AccessibleName="Check for updates", BackColor=Ink,
             ForeColor=Color.FromArgb(183,201,226), Bounds=new Rectangle(width-395,21,134,38)};
         Updates.Click += delegate { check(); };
@@ -36,7 +41,7 @@ sealed class MainHeader : Panel {
             Bounds=new Rectangle(width-144,21,122,38)};
         add.Click += delegate { paste(); };
         Updates.Anchor=open.Anchor=add.Anchor=AnchorStyles.Top|AnchorStyles.Right;
-        Controls.AddRange(new Control[]{dashboard,editor,player,Updates,open,add});
+        Controls.AddRange(new Control[]{Updates,open,add});
         SetDashboard(false);
     }
     protected override void Dispose(bool disposing) {
@@ -44,6 +49,7 @@ sealed class MainHeader : Panel {
         base.Dispose(disposing);
     }
     public void SetDashboard(bool show) {
+        player.SelectTab(false);
         dashboard.SelectTab(show);
         editor.SelectTab(!show);
     }

@@ -158,7 +158,21 @@ class StudioChecks{
   store.Save("Test Hero","Test only",new[]{"Hi"});
   var dir=store.PhotoFolder("Test Hero");
   if(Path.GetFileName(dir)!="Screenshots" || store.List().Length!=1)throw new Exception("Gallery layout");
-  using(var studio=new Studio(store,"",delegate{},delegate(string path){})){
+  string destinations="";
+  using(var studio=new Studio(store,"",show=>destinations+=show?"D":"E",delegate(string path){})){
+    var nav=studio.Controls.OfType<MainHeader>().Single();
+    foreach(int width in new[]{1152,1536,1152}){
+      studio.Width=width;
+      int edge=230;
+      foreach(Button item in nav.Controls){
+        if(item.Left<edge||item.Right>width)throw new Exception("Studio header overlap");
+        edge=item.Right;
+      }
+      if(edge!=width-26)throw new Exception("Studio action alignment");
+    }
+    foreach(string label in new[]{"Dashboard","Chat editor"})
+      nav.Controls.OfType<Button>().Single(item=>item.Text==label).PerformClick();
+    if(destinations!="DE")throw new Exception("Studio navigation");
     if(!studio.Controls.OfType<LiveView>().Any()||!studio.Controls.Cast<Control>().Any(c=>c.Text=="Timeline"))throw new Exception("Timeline alternative missing");
     if(!studio.Controls.Cast<Control>().Any(c=>c.Text=="Screenshot")||!studio.Controls.Cast<Control>().Any(c=>c.Text=="Free cam · F2"))throw new Exception("Live controls missing");
     studio.Sync(store,"","Test Hero");
