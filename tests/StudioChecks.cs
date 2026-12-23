@@ -14,6 +14,24 @@ class StudioChecks{
     }
  }
  public static void Run(){
+  string actions="";
+  using(var header=new MainHeader(1060,boardActive=>actions+=boardActive?"D":"E",()=>actions+="P",log=>actions+=log?"L":"R",()=>actions+="C",()=>actions+="U")){
+   foreach(int width in new[]{1152,1536,1152}){
+    header.Width=width;
+    int edge=230;
+    foreach(Control c in header.Controls){
+     if(c.Left<edge||!header.ClientRectangle.Contains(c.Bounds))throw new Exception("Menu overlap at "+width);
+     edge=c.Right;
+    }
+    if(width-edge!=22)throw new Exception("Menu margin changed");
+   }
+   foreach(Button button in header.Controls){
+    if(button.ContextMenuStrip==null)button.PerformClick();
+    else foreach(ToolStripItem option in button.ContextMenuStrip.Items)option.PerformClick();
+   }
+   if(actions!="DEPURLC")throw new Exception("Unexpected menu routes "+actions);
+  }
+  Console.WriteLine("Header resizing and navigation, update, import and paste actions passed");
   foreach(var size in new[]{new System.Drawing.Size(1152,732),new System.Drawing.Size(1152,872),new System.Drawing.Size(1536,960)}){
    var area=Studio.PlayerBounds(size);
    if(area.Top-78!=14||size.Height-124-area.Bottom!=14||area.Left!=14||size.Width-345-area.Right!=14)

@@ -94,7 +94,7 @@ internal sealed class LogStore {
 partial class Library {
     Panel board;
     Control[] editorControls;
-    Button home,download,openSaved,rename;
+    Button download,openSaved,rename;
     TextBox findLog;
     ListBox roster,history;
     Label stats,empty;
@@ -122,8 +122,6 @@ partial class Library {
     void BoardError(Exception ex){MessageBox.Show(this,ex.Message,"Local logs",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
     void BuildDashboard(){
         library=new LogStore(logs);
-        home=ButtonAt("Dashboard",171,21,105,delegate{ShowBoard(!board.Visible);});
-        home.Anchor=AnchorStyles.Top|AnchorStyles.Right;
         editorControls=Controls.Cast<Control>().Where(c=>c.Top>=80).ToArray();
         board=Put(new Panel(),"",0,80,1060,600);board.BackColor=BackColor;board.Anchor=fill;
         Heading("My chat logs",24,17,380,21);
@@ -181,7 +179,7 @@ partial class Library {
         SuspendLayout();
         foreach(var c in editorControls)c.Visible=!show;
         if(!show){welcome.Visible=rows.Length==0;preview.Visible=rows.Length>0;}
-        board.Visible=show;ResumeLayout();home.Text=show?"Editor":"Dashboard";
+        board.Visible=show;ResumeLayout();header.SetDashboard(show);
         if(show){board.BringToFront();LoadDashboard();}else if(rows.Length>0)preview.Focus();
     }
     void LoadDashboard(){

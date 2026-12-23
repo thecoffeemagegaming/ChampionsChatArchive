@@ -1,4 +1,4 @@
-CHAMPION COMPANION 4.9.0    /    LIVE CAMERA
+﻿CHAMPION COMPANION 4.10.0    /    LIVE CAMERA
 Choose Demo player and select a trusted recording. Play starts Live camera.
 Check Disable sound before starting a replay to silence the temporary player.
 Stop playback to change the setting. Your choice is remembered locally for
@@ -72,7 +72,7 @@ can contain plain text files visible in the dashboard. If you choose a
 synced folder, your sync provider may upload the contents.
 
 DASHBOARD  /  VERSION 4.0
-Paste chat or open a recording. Filter the conversation in the editor.
+Choose Paste chat or Open > Read chat from demo. Filter the conversation in the editor.
 Click Download, select or type your character and edit the chat title.
 Download saves the visible messages, including other speakers, in the chosen folder. Default location
 %LOCALAPPDATA%\Champions Chat Archive\Logs\<Character>\<Title>.txt
@@ -134,7 +134,7 @@ Run ChampionCompanion.exe normally, with no installation or helper.
 1. In game, type /demo_record NightPatrol and later /demo_record_stop.
    Use a different recording name each time.
 2. In the archive choose Refresh list, then select the finished recording.
-   You can also drag a .demo or .txt file into the window. Open log starts
+   You can also drag a .demo or .txt file into the window. Open > Open text log starts
    in the previous archive location if available.
 3. Choose channels and a character, or search for words. A character matches
    either side of a tell. No tells selects all channels except recognized
@@ -152,7 +152,7 @@ Each new file starts with all channels selected, including private tells.
 
 UPDATE CHECKS
 At startup the archive checks this project's latest stable GitHub release.
-Select Check updates or the new version button to check manually. No chats,
+Select Updates or the new version button to check manually. No chats,
 files or character names are sent. Downloads require confirmation. The app
 verifies the GitHub SHA-256 digest and saves a new installer. Save your
 work and close the app before running it. Source and build instructions

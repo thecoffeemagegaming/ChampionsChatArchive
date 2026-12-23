@@ -251,16 +251,12 @@ partial class Library:Form{
    if(i>=0&&i<box.Items.Count)TextRenderer.DrawText(e.Graphics,box.Items[i].ToString(),Font,new Rectangle(e.Bounds.X+5,e.Bounds.Y,e.Bounds.Width-7,e.Bounds.Height),ForeColor,TextFormatFlags.Left|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis);
   };
  }
+ MainHeader header;
  Welcome welcome=new Welcome();
  Color navy=Color.FromArgb(16,27,46),gold=Color.FromArgb(255,197,75);
  protected override void OnPaint(PaintEventArgs e){
   base.OnPaint(e);var g=e.Graphics;int w=ClientSize.Width,h=ClientSize.Height;
   using(var b=new SolidBrush(navy)){g.FillRectangle(b,0,80,284,h-80);g.FillRectangle(b,305,236,w-327,h-352);}
-  using(var b=new System.Drawing.Drawing2D.LinearGradientBrush(new Rectangle(0,0,w,80),Color.FromArgb(24,44,75),Color.FromArgb(13,24,43),0f))g.FillRectangle(b,0,0,w,80);
-  using(var b=new SolidBrush(Color.FromArgb(16,110,187,255)))for(int i=365;i<520;i+=17)g.FillPolygon(b,new[]{new Point(i,0),new Point(i+7,0),new Point(i-43,80),new Point(i-50,80)});
-  Art.Crest(g,17,9,1.2f);
-  using(var f=new Font("Segoe UI",17,FontStyle.Bold))TextRenderer.DrawText(g,"CHAMPION",f,new Point(86,10),Color.White);
-  using(var f=new Font("Segoe UI",9,FontStyle.Bold))TextRenderer.DrawText(g,"C O M P A N I O N",f,new Point(90,44),gold);
   using(var pen=new Pen(Color.FromArgb(44,63,90))){
    g.DrawLine(pen,0,79,w,79);g.DrawLine(pen,284,80,284,h);g.DrawLine(pen,305,278,w-22,278);
    g.DrawLine(pen,20,224,264,224);g.DrawLine(pen,20,h-236,264,h-236);
@@ -293,12 +289,11 @@ partial class Library:Form{
   DoubleBuffered=true;ResizeRedraw=true;ClientSize=new Size(1060,680);StartPosition=FormStartPosition.CenterScreen;
   var right=AnchorStyles.Top|AnchorStyles.Right;
   welcome.Click+=delegate{PasteWindow();};welcome.Cursor=Cursors.Hand;
+  header=new MainHeader(ClientSize.Width,ShowBoard,OpenStudio,Pick,PasteWindow,()=>CheckUpdates(true));
+  Controls.Add(header);
+  tips.SetToolTip(header.Updates,"Check for updates");
   SetupUpdates();
-  var player=ButtonAt("Demo player",291,21,139,OpenStudio);player.BackColor=Color.Teal;player.Anchor=right;
   FormClosing+=delegate(object sender,FormClosingEventArgs e){if(studio!=null&&studio.EditorOpen){e.Cancel=true;MessageBox.Show("Choose Return to player to detach Demolisher before closing.");return;}if(studio!=null&&studio.Busy){studio.StopPlayback();e.Cancel=true;MessageBox.Show("Stopping playback and clearing the temporary copy. Close again after cleanup.");}};
-  var paste=ButtonAt("Paste chat",604,21,144,PasteWindow);paste.BackColor=gold;paste.ForeColor=BackColor;paste.Anchor=right;
-  ButtonAt("Open demo",760,21,136,()=>Pick(false)).Anchor=right;
-  ButtonAt("Open log",908,21,130,()=>Pick(true)).Anchor=right;
   Caption("RECORDINGS",20,100,142);var refresh=ButtonAt("Refresh",182,92,82,RefreshFiles);refresh.Height=28;
   Combo(demos,20,128,244);demos.DropDownWidth=440;
   demos.SelectedIndexChanged+=delegate{if(!filling && demos.SelectedIndex>0)OpenFile(Path.Combine(Demo.Folder,demos.Text));};

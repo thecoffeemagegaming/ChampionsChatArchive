@@ -68,8 +68,7 @@ partial class Library {
     Button updateButton;
     bool checking;
     void SetupUpdates(){
-        updateButton=ButtonAt("Check updates",440,21,152,delegate{CheckUpdates(true);});
-        updateButton.Anchor=AnchorStyles.Top|AnchorStyles.Right;
+        updateButton=header.Updates;
         Shown+=delegate{CheckUpdates(false);};
     }
     async void CheckUpdates(bool manual){
@@ -104,7 +103,7 @@ partial class Library {
             checking=false;
             if(!IsDisposed){
                 updateButton.Enabled=true;
-                if(!updateButton.Text.StartsWith("Update "))updateButton.Text="Check updates";
+                if(!updateButton.Text.StartsWith("Update "))updateButton.Text="Updates";
             }
         }
     }
