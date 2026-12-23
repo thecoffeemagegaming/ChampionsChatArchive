@@ -170,7 +170,7 @@ class StudioChecks{
       }
       if(edge!=width-26)throw new Exception("Studio action alignment");
     }
-    foreach(string label in new[]{"Dashboard","Chat editor"})
+    foreach(string label in new[]{"Dashboard","Chat Recorder"})
       nav.Controls.OfType<Button>().Single(item=>item.Text==label).PerformClick();
     if(destinations!="DE")throw new Exception("Studio navigation");
     if(!studio.Controls.OfType<LiveView>().Any()||!studio.Controls.Cast<Control>().Any(c=>c.Text=="Timeline"))throw new Exception("Timeline alternative missing");
@@ -184,6 +184,8 @@ class StudioChecks{
      var recording=controls.Single(c=>c.Text=="RECORDING");
      var browse=controls.Single(c=>c.Text=="Browse…");
      var refresh=controls.Single(c=>c.Text=="Refresh");
+     var edits=controls.Single(c=>c.Text=="Open edits folder");
+     if(edits.Left!=browse.Left||edits.Right!=refresh.Right||edits.Top<=refresh.Bottom)throw new Exception("Edits folder alignment");
      var selector=controls.OfType<ComboBox>().Single(c=>c.Top==121);
      if(recording.Bottom>selector.Top||selector.Bottom>=browse.Top||browse.Right>=refresh.Left||
         browse.Top!=refresh.Top||refresh.Right>size.Width-20||browse.Left!=selector.Left)
@@ -201,7 +203,7 @@ class StudioChecks{
       toggle.Checked=false;
       if(bar.Value!=120)throw new Exception("Full detail position");
     }
-    if(!studio.Controls.Cast<Control>().Any(c=>c.Text=="Edit in Demolisher"))throw new Exception("Editor button");
+    if(controls.Any(c=>c.Text=="Edit in Demolisher"))throw new Exception("Removed editor button returned");
     if(!studio.Controls.Cast<Control>().Any(c=>c.Text=="Play"))throw new Exception("Replay button");
   }
   Console.WriteLine("Camera calculations, studio controls and gallery separation passed");

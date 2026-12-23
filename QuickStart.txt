@@ -1,4 +1,4 @@
-﻿CHAMPION COMPANION 4.10.1    /    LIVE CAMERA
+﻿CHAMPION COMPANION 4.11.2    /    LIVE CAMERA
 Choose Demo player and select a trusted recording. Play starts Live camera.
 Check Disable sound before starting a replay to silence the temporary player.
 Stop playback to change the setting. Your choice is remembered locally for
@@ -47,17 +47,9 @@ while the app stays open and removed when you exit normally.
 If interrupted, a HeroStudio- folder may remain in Windows Temp.
 Read demo chat opens the selected recording as text.
 
-DEMOLISHER 0009b (optional, separate download)
-Stop playback, choose a recording and click Edit in Demolisher.
-Confirm the editor location. Only the supplied 0009b build is recognized.
-The unsigned editor runs with your Windows permissions. Its main window
-docks inside the player when supported. Return to player detaches the
-editor without closing it. Dialogs may appear separately.
-Game recordings are copied to a new file. Reopening an [Edit] works in place.
-Keep the editor pointed at the local copy. Use Champion Companion for Play,
-Live camera and gallery capture. The edits folder has no game client.
-Click Refresh after saving, or close the editor to refresh the selected copy.
-Pick [Edit] versions in Recording. Edits opens the folder in Explorer.
+LOCAL DEMO EDITS
+Choose Open edits folder to find existing copies in Explorer.
+Click Refresh to list saved versions marked [Edit] under Recording.
 Local copies persist and may contain private chat. Remove unneeded copies
 from %LOCALAPPDATA%\Champion Companion\Demolisher\Live\demos.
 
@@ -72,7 +64,7 @@ can contain plain text files visible in the dashboard. If you choose a
 synced folder, your sync provider may upload the contents.
 
 DASHBOARD  /  VERSION 4.0
-Choose Paste chat or Open > Read chat from demo. Filter the conversation in the editor.
+Choose Paste chat or Open > Read chat from demo. Filter the conversation in Chat Recorder.
 Click Download, select or type your character and edit the chat title.
 Download saves the visible messages, including other speakers, in the chosen folder. Default location
 %LOCALAPPDATA%\Champions Chat Archive\Logs\<Character>\<Title>.txt
@@ -145,7 +137,7 @@ Run ChampionCompanion.exe normally, with no installation or helper.
 
 Times in demos are elapsed, not wall-clock. Hiding handles does not redact
 mentions in message bodies. A plain text file without channel labels or
-timestamps cannot restore them. The chat editor does not launch or control the
+timestamps cannot restore them. Chat Recorder does not launch or control the
 game, monitor the clipboard, run elevated helpers or automatically save files.
 The previous archive stays in %LOCALAPPDATA%\Champions Chat Archive.
 Each new file starts with all channels selected, including private tells.

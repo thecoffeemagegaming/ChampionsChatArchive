@@ -8,25 +8,25 @@ A Windows desktop viewer for Champions Online conversations. Read a finished dem
 
 ### Demo player and character gallery
 
-Open Demo player from the dashboard or chat editor. Choose a trusted local recording in the default Steam demos folder. Play renders a silent sequence of JPEGs with a temporary copy of the game client. A rolling buffer supports seeking and playback rates from 0.25× to 4×. Double-click for a picture-only view. Rendering needs about 10 GB free on the temporary drive. Run them only when the game is not being patched. A game window may briefly appear on startup. Playback depends on the installed game build and graphics drivers.
+Open **Demo player** and select a trusted recording. Play starts Live camera. Use F2 for the free camera, Disable sound for silent playback, or Pop out and F11 for full screen. Timeline offers buffered frames and precise jumps. Playback uses a temporary copy of the installed client and depends on your game build and graphics drivers. Allow about 10 GB of temporary space and avoid playback during game patches.
 
-Read demo chat opens the selected recording in the editor. Back to chats preserves the previous preview. Camera controls apply on the next run. Saved JPEGs go into each character's Screenshots subfolder. No recordings, game assets or saved images are included in the package.
+**Read demo chat** opens the recording in Chat Recorder. Use the character and photo title fields to save screenshots locally. No game assets, recordings or personal screenshots are bundled. Champion Companion is an unofficial fan project. Check the applicable game terms before use.
 
 ### Dashboard
 
-Choose **Download** in the editor to save your filtered transcript. Select a character or type a new one, then give the chat a title. The dashboard groups conversations by character and lets you search, reopen and rename them. Download saves all visible speakers. Only the speaker filter limits who appears.
+Choose **Download** in Chat Recorder to save your filtered transcript. Select a character or type a new one, then give the chat a title. The dashboard groups conversations by character and lets you search, reopen and rename them. Download saves all visible speakers. Only the speaker filter limits who appears.
 
 On first launch, choose an existing local folder or create a new one. The app remembers your selection for your Windows account. **Change folder** switches libraries without moving files. Use a dedicated folder because the dashboard lists text logs from its immediate subfolders. A cloud-synced folder may sync your logs. The default location is `%LOCALAPPDATA%\Champions Chat Archive\Logs\<Character>\<Title>.txt`. They stay separate from the installation directory and GitHub. Use **Open Logs folder** to back them up.
 
 ### Using the app
 
-Install with ChampionCompanion-Setup.exe or extract the portable ZIP. The Windows binaries are unsigned. The app looks for demos in the default Steam location. Use Open demo for other locations. Record in the game with /demo_record Name and finish with /demo_record_stop.
+Install with ChampionCompanion-Setup.exe or extract the portable ZIP. The Windows binaries are unsigned. The app looks for demos in the default Steam location. Use Open > Read chat from demo for other locations. Record in the game with /demo_record Name and finish with /demo_record_stop.
 
 The archive opens demos read-only. Chats stay on your computer. Recordings may include private tells. Review the preview before sharing an export.
 
 ### Updates
 
-The app contacts GitHub at startup and when you click Check updates. GitHub sees normal request metadata including the client IP and app version. The app sends no conversation contents. A newer stable release lights up the update button. Downloads require your approval. The app checks the installer against the SHA-256 digest from the GitHub API before saving. This integrity check is not a publisher signature. Close the app before running the installer. Offline use is supported.
+The app contacts GitHub at startup and when you click Updates. GitHub sees normal request metadata including the client IP and app version. The app sends no conversation contents. A newer stable release lights up the update button. Downloads require your approval. The app checks the installer against the SHA-256 digest from the GitHub API before saving. This integrity check is not a publisher signature. Close the app before running the installer. Offline use is supported.
 
 ### Build and release
 

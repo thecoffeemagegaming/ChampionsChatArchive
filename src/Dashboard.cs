@@ -155,7 +155,7 @@ partial class Library {
         rename=BoardButton("Edit title",519,535,137,delegate{
             var f=history.SelectedItem as FileInfo;if(f!=null)SaveLog(f);
         },bottom);
-        BoardButton("Back to editor",855,535,179,delegate{ShowBoard(false);},AnchorStyles.Right|AnchorStyles.Bottom);
+        BoardButton("Open Chat Recorder",855,535,179,delegate{ShowBoard(false);},AnchorStyles.Right|AnchorStyles.Bottom);
         board.Visible=false;
     }
     void DrawLog(object sender,DrawItemEventArgs e){

@@ -27,7 +27,7 @@ sealed class Studio:UserControl {
  Button play,halt,save,rewind,forward;
  readonly LiveView live=new LiveView();
  System.Threading.CancellationTokenSource liveStop;
- Button liveButton,tools,edit;
+ Button liveButton,tools;
  bool editing,large;
  Button free,restore,largeShot,largeFree,largeTools;
  Button pop,largePop;
@@ -242,10 +242,9 @@ sealed class Studio:UserControl {
   largeShot.TextChanged+=delegate{if(largeShot.Text=="Saved!"){feedback.Stop();feedback.Start();}};
   Disposed+=delegate{feedback.Dispose();};
 
-  edit=Btn("Edit in Demolisher",830,208,197,EditDemo);
-  Btn("Edits",1035,208,91,delegate{
+  Btn("Open edits folder",830,208,296,delegate{
    string folder=DemoEditor.Folder(DemoEditor.Root);
-   if(!Directory.Exists(folder)){note.Text="Open a recording in Demolisher to create your edits folder.";return;}
+   if(!Directory.Exists(folder)){note.Text="No local edits folder was found.";return;}
    FileGuard.Destination(folder,"check",false);
    Process.Start("explorer.exe","\""+folder+"\"");
   });
@@ -329,7 +328,6 @@ sealed class Studio:UserControl {
   }
  }
  void UpdateControls(){
-  edit.Enabled=!editing&&!Busy&&length>0&&photos==null;
   bool active=liveStop!=null;
   bool ready=active&&live.Attached&&!liveStop.IsCancellationRequested;
   foreach(var c in new Control[]{bar,play,rewind,forward,rate})c.Visible=!active;

@@ -17,8 +17,8 @@ sealed class MainHeader : Panel {
         Size = new Size(width,80);
         Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
         dashboard = new NavButton("Dashboard",0,244,132,delegate { showBoard(true); });
-        editor = new NavButton("Chat editor",1,380,132,delegate { showBoard(false); });
-        player = new NavButton("Demo player",2,516,144,play);
+        editor = new NavButton("Chat Recorder",1,380,154,delegate { showBoard(false); });
+        player = new NavButton("Demo player",2,538,144,play);
         Controls.AddRange(new Control[]{dashboard,editor,player});
         player.SelectTab(true);
     }
